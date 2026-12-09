@@ -33,6 +33,7 @@ export const services: ServiceItem[] = [
         badge: 'Available',
         ctaText: 'Open Facility Management',
     },
+    /* Upcoming services — uncomment when ready to launch
     {
         id: 'project-constructions',
         title: 'Project Constructions Management',
@@ -63,6 +64,7 @@ export const services: ServiceItem[] = [
         badge: 'Coming Soon',
         ctaText: 'Coming Soon',
     },
+    */
     {
         id: 'hospitality-tours',
         title: 'Hospitality and Tour',

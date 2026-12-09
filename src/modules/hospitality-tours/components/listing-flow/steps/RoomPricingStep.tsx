@@ -26,7 +26,9 @@ export default function RoomPricingStep() {
     const [newRoom, setNewRoom] = useState({
         name: '',
         price: '',
-        capacity: '',
+        capacity: '2',
+        description: '',
+        roomCount: '1',
         amenities: [] as string[],
     });
     const [roomAmenityInput, setRoomAmenityInput] = useState('');
@@ -47,8 +49,15 @@ export default function RoomPricingStep() {
             return;
         }
         setError('');
-        addRoomType(newRoom);
-        setNewRoom({ name: '', price: '', capacity: '', amenities: [] });
+        addRoomType({
+            name: newRoom.name.trim(),
+            price: newRoom.price.trim(),
+            capacity: newRoom.capacity || '2',
+            description: newRoom.description.trim() || undefined,
+            roomCount: newRoom.roomCount ? Number(newRoom.roomCount) : 1,
+            amenities: newRoom.amenities,
+        });
+        setNewRoom({ name: '', price: '', capacity: '2', description: '', roomCount: '1', amenities: [] });
     };
 
     // Hotel-wide amenities
@@ -79,19 +88,37 @@ export default function RoomPricingStep() {
                     <Input
                         id="room-price"
                         title="Price per Night (₦)"
-                        placeholder="e.g. 45,000"
+                        placeholder="e.g. 45000"
                         value={newRoom.price}
                         onChange={(e) => setNewRoom((prev) => ({ ...prev, price: e.target.value }))}
                     />
                 </div>
 
-                <Select
-                    id="room-capacity"
-                    title="Room Capacity"
-                    placeholder="Select capacity"
-                    options={CAPACITY_OPTIONS}
-                    value={newRoom.capacity}
-                    onChange={(val) => setNewRoom((prev) => ({ ...prev, capacity: val }))}
+                <div className="grid grid-cols-2 gap-4">
+                    <Select
+                        id="room-capacity"
+                        title="Max Guests"
+                        placeholder="Select capacity"
+                        options={CAPACITY_OPTIONS}
+                        value={newRoom.capacity}
+                        onChange={(val) => setNewRoom((prev) => ({ ...prev, capacity: val }))}
+                    />
+                    <Input
+                        id="room-count"
+                        title="Available Rooms (Count)"
+                        placeholder="e.g. 12"
+                        type="number"
+                        value={newRoom.roomCount}
+                        onChange={(e) => setNewRoom((prev) => ({ ...prev, roomCount: e.target.value }))}
+                    />
+                </div>
+
+                <Input
+                    id="room-description"
+                    title="Room Description (optional)"
+                    placeholder="e.g. King-size bed, city view and a private balcony."
+                    value={newRoom.description}
+                    onChange={(e) => setNewRoom((prev) => ({ ...prev, description: e.target.value }))}
                 />
 
                 {/* Room Amenities */}

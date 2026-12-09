@@ -12,20 +12,37 @@ export default function ScheduleStep() {
     const { state, addScheduleItem, removeScheduleItem } = useHTListingForm();
 
     const [newItem, setNewItem] = useState({
-        time: '',
-        activity: '',
+        date: state.startDate || '',
+        time: '10:00',
+        title: '',
+        description: '',
         day: 'Day 1',
     });
     const [error, setError] = useState('');
 
     const handleAdd = () => {
-        if (!newItem.time.trim() || !newItem.activity.trim()) {
-            setError('Please fill in both time and activity.');
+        if (!newItem.time.trim() || !newItem.title.trim()) {
+            setError('Please fill in both time and activity title.');
             return;
         }
         setError('');
-        addScheduleItem(newItem);
-        setNewItem({ time: '', activity: '', day: newItem.day });
+        addScheduleItem({
+            date: newItem.date || state.startDate || new Date().toISOString().split('T')[0],
+            time: newItem.time.trim(),
+            title: newItem.title.trim(),
+            activity: newItem.title.trim(),
+            stateId: state.stateId || '3fa85f64-5717-4562-b3fc-2c963f66afa6',
+            city: state.city || 'Abeokuta',
+            description: newItem.description.trim() || undefined,
+            day: newItem.day,
+        });
+        setNewItem({
+            date: newItem.date || state.startDate || '',
+            time: '10:00',
+            title: '',
+            description: '',
+            day: newItem.day,
+        });
     };
 
     // Group schedule items by day
@@ -68,9 +85,18 @@ export default function ScheduleStep() {
                     ))}
                 </div>
 
-                <div className="grid grid-cols-2 gap-3">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                     <div>
-                        <label className="block text-xs font-semibold text-[#002E62] mb-1">Time</label>
+                        <label className="block text-xs font-semibold text-[#002E62] mb-1">Date</label>
+                        <input
+                            type="date"
+                            value={newItem.date}
+                            onChange={(e) => setNewItem((prev) => ({ ...prev, date: e.target.value }))}
+                            className="w-full py-2.5 px-3 border border-[#E0DEF7] rounded-lg focus:ring-2 focus:ring-[#002E62]/70 focus:border-transparent outline-none transition-colors bg-white text-[14px] font-medium"
+                        />
+                    </div>
+                    <div>
+                        <label className="block text-xs font-semibold text-[#002E62] mb-1">Time (24h)</label>
                         <input
                             type="time"
                             value={newItem.time}
@@ -79,16 +105,27 @@ export default function ScheduleStep() {
                         />
                     </div>
                     <div>
-                        <label className="block text-xs font-semibold text-[#002E62] mb-1">Activity</label>
+                        <label className="block text-xs font-semibold text-[#002E62] mb-1">Activity Title</label>
                         <input
                             type="text"
                             placeholder="e.g. Opening Ceremony"
-                            value={newItem.activity}
-                            onChange={(e) => setNewItem((prev) => ({ ...prev, activity: e.target.value }))}
+                            value={newItem.title}
+                            onChange={(e) => setNewItem((prev) => ({ ...prev, title: e.target.value }))}
                             onKeyDown={(e) => e.key === 'Enter' && (e.preventDefault(), handleAdd())}
                             className="w-full py-2.5 px-3 border border-[#E0DEF7] rounded-lg focus:ring-2 focus:ring-[#002E62]/70 focus:border-transparent outline-none transition-colors bg-white placeholder-[#94A3B8] text-[14px] font-medium"
                         />
                     </div>
+                </div>
+
+                <div>
+                    <label className="block text-xs font-semibold text-[#002E62] mb-1">Description (optional)</label>
+                    <input
+                        type="text"
+                        placeholder="e.g. Traditional prayers and welcome address"
+                        value={newItem.description}
+                        onChange={(e) => setNewItem((prev) => ({ ...prev, description: e.target.value }))}
+                        className="w-full py-2.5 px-3 border border-[#E0DEF7] rounded-lg focus:ring-2 focus:ring-[#002E62]/70 focus:border-transparent outline-none transition-colors bg-white placeholder-[#94A3B8] text-[14px] font-medium"
+                    />
                 </div>
 
                 {error && <p className="text-xs text-red-500">{error}</p>}
@@ -106,7 +143,7 @@ export default function ScheduleStep() {
             {/* Scheduled items grouped by day */}
             {DAYS_OF_WEEK.some((day) => groupedItems[day].length > 0) && (
                 <div className="space-y-4">
-                    <h3 className="text-sm font-semibold text-[#002E62]">Schedule</h3>
+                    <h3 className="text-sm font-semibold text-[#002E62]">Schedule Overview</h3>
                     {DAYS_OF_WEEK.map((day) => {
                         const items = groupedItems[day];
                         if (items.length === 0) return null;
@@ -128,7 +165,12 @@ export default function ScheduleStep() {
                                                 <span className="text-sm font-semibold text-[#4A5565]">
                                                     {item.time}
                                                 </span>
-                                                <span className="text-sm text-[#52525B]">{item.activity}</span>
+                                                <div>
+                                                    <p className="text-sm font-medium text-[#101828]">{item.title || item.activity}</p>
+                                                    {item.description && (
+                                                        <p className="text-xs text-slate-500">{item.description}</p>
+                                                    )}
+                                                </div>
                                             </div>
                                             <button
                                                 type="button"

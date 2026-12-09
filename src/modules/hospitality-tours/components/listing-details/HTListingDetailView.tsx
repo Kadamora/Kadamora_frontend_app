@@ -14,12 +14,14 @@ interface HTListingDetailViewProps {
     data: ListingDetailData;
     onEdit?: () => void;
     onDelete?: () => void;
+    onAddReview?: (rating: number, comment: string) => Promise<void>;
 }
 
 export default function HTListingDetailView({
     data,
     onEdit,
     onDelete,
+    onAddReview,
 }: HTListingDetailViewProps) {
     const [activeTab, setActiveTab] = useState<ListingTabKey>('about');
     const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
@@ -88,6 +90,8 @@ export default function HTListingDetailView({
                         <HTListingAboutSection
                             title={data.aboutTitle}
                             paragraphs={data.aboutParagraphs}
+                            featuresTitle={data.featuresTitle}
+                            features={data.features}
                             locationMap={data.locationMap}
                         />
                     )}
@@ -113,6 +117,7 @@ export default function HTListingDetailView({
                         <HTListingReviewsSection
                             title={data.reviewsTitle}
                             reviews={data.reviews}
+                            onAddReview={onAddReview}
                         />
                     )}
                 </div>

@@ -9,11 +9,9 @@ const TIME_OPTIONS_HOURS = Array.from({ length: 24 }, (_, i) => {
 });
 
 const CANCELLATION_POLICIES = [
-    { label: 'Free cancellation up to 24 hours', value: 'free_24h' },
-    { label: 'Free cancellation up to 48 hours', value: 'free_48h' },
-    { label: 'Free cancellation up to 7 days', value: 'free_7d' },
-    { label: 'Non-refundable', value: 'non_refundable' },
-    { label: 'Custom policy', value: 'custom' },
+    { label: 'Flexible (Free cancellation before check-in)', value: 'flexible' },
+    { label: 'Moderate (Free cancellation up to 48 hours)', value: 'moderate' },
+    { label: 'Strict (Non-refundable / restricted)', value: 'strict' },
 ];
 
 /**
@@ -103,6 +101,26 @@ export default function OperatingHoursStep() {
                     </button>
                 </div>
 
+                {/* Children Welcome */}
+                <div className="flex items-center justify-between py-3 border-b border-[#F1F5F9]">
+                    <span className="text-sm font-medium text-[#374151]">Children Welcome</span>
+                    <button
+                        type="button"
+                        role="switch"
+                        aria-checked={state.childrenWelcome}
+                        onClick={() => updateField('childrenWelcome', !state.childrenWelcome)}
+                        className={`relative h-6 w-11 rounded-full transition-colors cursor-pointer focus:outline-none focus:ring-2 focus:ring-[#359F6A]/50 ${
+                            state.childrenWelcome ? 'bg-[#359F6A]' : 'bg-[#D1D5DB]'
+                        }`}
+                    >
+                        <span
+                            className={`absolute top-0.5 left-0.5 h-5 w-5 rounded-full bg-white shadow-sm transition-transform ${
+                                state.childrenWelcome ? 'translate-x-5' : 'translate-x-0'
+                            }`}
+                        />
+                    </button>
+                </div>
+
                 {/* Smoking Allowed */}
                 <div className="flex items-center justify-between py-3 border-b border-[#F1F5F9]">
                     <span className="text-sm font-medium text-[#374151]">Smoking Allowed</span>
@@ -122,15 +140,38 @@ export default function OperatingHoursStep() {
                         />
                     </button>
                 </div>
+
+                {/* Events Allowed */}
+                <div className="flex items-center justify-between py-3 border-b border-[#F1F5F9]">
+                    <span className="text-sm font-medium text-[#374151]">Events Allowed</span>
+                    <button
+                        type="button"
+                        role="switch"
+                        aria-checked={state.eventsAllowed}
+                        onClick={() => updateField('eventsAllowed', !state.eventsAllowed)}
+                        className={`relative h-6 w-11 rounded-full transition-colors cursor-pointer focus:outline-none focus:ring-2 focus:ring-[#359F6A]/50 ${
+                            state.eventsAllowed ? 'bg-[#359F6A]' : 'bg-[#D1D5DB]'
+                        }`}
+                    >
+                        <span
+                            className={`absolute top-0.5 left-0.5 h-5 w-5 rounded-full bg-white shadow-sm transition-transform ${
+                                state.eventsAllowed ? 'translate-x-5' : 'translate-x-0'
+                            }`}
+                        />
+                    </button>
+                </div>
             </div>
 
-            {/* Extra Policies */}
+            {/* Additional Policies & Notes */}
             <Textarea
-                id="extra-policies"
-                title="Additional Policies"
-                placeholder="Enter any additional house rules or policies (optional)"
-                value={state.extraPolicies}
-                onChange={(e) => updateField('extraPolicies', e.target.value)}
+                id="additional-note"
+                title="Additional Policies / Notes"
+                placeholder="e.g. Quiet hours from 10 PM, ID verification required at check-in (optional)"
+                value={state.additionalNote || state.extraPolicies}
+                onChange={(e) => {
+                    updateField('additionalNote', e.target.value);
+                    updateField('extraPolicies', e.target.value);
+                }}
                 rows={4}
             />
         </div>

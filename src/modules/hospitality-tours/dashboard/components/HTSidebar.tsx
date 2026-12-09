@@ -21,12 +21,16 @@ const HT_NAV_ITEMS: HTNavItem[] = [
     // { label: 'Storybook', path: '/hospitality-tours/dashboard/storybook', iconClass: 'icon-settings' },
 ];
 
-export default function HTSidebar() {
+export interface HTSidebarProps {
+    onNavigate?: () => void;
+}
+
+export default function HTSidebar({ onNavigate }: HTSidebarProps) {
     return (
         <aside className="w-64 h-full bg-white border-r border-[#D6DBD8] flex flex-col py-6 px-4 select-none flex-shrink-0 overflow-y-auto hide-scrollbar">
             {/* Top Brand Logo */}
             <div className="px-3 mb-8">
-                <a href="/hospitality-tours/dashboard">
+                <a href="/hospitality-tours/dashboard" onClick={onNavigate}>
                     <img
                         src={HTLogo}
                         alt="Kadamora Hospitality & Tours"
@@ -43,6 +47,7 @@ export default function HTSidebar() {
                             key={item.path}
                             to={item.path}
                             end={item.path === '/hospitality-tours/dashboard'}
+                            onClick={onNavigate}
                             className={({ isActive }) =>
                                 `relative flex items-center gap-3.5 px-4 py-3 rounded-2xl font-medium text-sm transition-all duration-200 ${
                                     isActive

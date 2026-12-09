@@ -85,6 +85,7 @@ export interface AccountData {
     phoneNumber: string;
     imgUrl: string | null;
     role: string;
+    roles?: string[];
     isVerified: boolean;
     lastLoginAt: string | null;
     createdAt: string;

@@ -1,188 +1,312 @@
-import React, { useState } from 'react';
-import { FiX, FiCheck } from 'react-icons/fi';
+import React, { useMemo, useState } from 'react';
+import Modal from '@shared/components/Modal/Modal';
+import Input from '@shared/components/Forms/Input';
+import Select from '@shared/components/Forms/Select';
+import PinCodeInput from '@shared/components/Forms/PinCodeInput';
+import {
+    useGetBanksQuery,
+    useResolveAccountQuery,
+    type Bank,
+} from '@shared/api/payment.api';
+import { showSuccessToast } from '@shared/components/Toast/Toast';
+import { useGetMyBusinessBankAccountQuery } from '../../api/business.api';
+import {
+    ACCOUNT_NUMBER_PATTERN,
+    extractResolvedAccountName,
+} from '../../utils/businessValidation';
 
-interface HTWithdrawModalProps {
+export interface HTWithdrawModalProps {
     isOpen: boolean;
     onClose: () => void;
     currentBalance?: number;
     onSuccessWithdraw?: (amount: number) => void;
 }
 
+type WithdrawStep = 'form' | 'pin';
+
+const FALLBACK_BANKS: Array<{ label: string; value: string }> = [
+    { label: 'Access Bank', value: '044' },
+    { label: 'First Bank of Nigeria', value: '011' },
+    { label: 'Guaranty Trust Bank (GTBank)', value: '058' },
+    { label: 'Kuda Microfinance Bank', value: '50211' },
+    { label: 'OPay Digital Services', value: '999992' },
+    { label: 'United Bank for Africa (UBA)', value: '033' },
+    { label: 'WEMA BANK', value: '035' },
+    { label: 'Zenith Bank', value: '057' },
+];
+
 export default function HTWithdrawModal({
     isOpen,
     onClose,
-    currentBalance = 98370.80,
+    currentBalance = 98370.8,
     onSuccessWithdraw,
 }: HTWithdrawModalProps) {
+    const [step, setStep] = useState<WithdrawStep>('form');
     const [amount, setAmount] = useState('');
-    const [bankName, setBankName] = useState('GTBank');
-    const [accountNumber, setAccountNumber] = useState('');
-    const [accountName, setAccountName] = useState('');
+    const [selectedBankCode, setSelectedBankCode] = useState<string | null>(null);
+    const [accountNumberInput, setAccountNumberInput] = useState<string | null>(null);
+    const [formError, setFormError] = useState<string | null>(null);
     const [isSubmitting, setIsSubmitting] = useState(false);
-    const [isSuccess, setIsSuccess] = useState(false);
 
-    if (!isOpen) return null;
+    // Fetch live banks & saved business payout account when modal opens
+    const { data: banksResponse, isLoading: isLoadingBanks } = useGetBanksQuery(undefined, {
+        skip: !isOpen,
+    });
+    const { data: savedAccountResponse } = useGetMyBusinessBankAccountQuery(undefined, {
+        skip: !isOpen,
+    });
 
-    const handleClose = () => {
+    const bankOptions = useMemo(() => {
+        const rawBanks: Bank[] = Array.isArray(banksResponse?.data) ? banksResponse.data : [];
+        if (rawBanks.length === 0) return FALLBACK_BANKS;
+
+        const seen = new Set<string>();
+        return rawBanks
+            .filter((b) => {
+                if (!b?.code || !b?.name || seen.has(b.code)) return false;
+                seen.add(b.code);
+                return true;
+            })
+            .sort((a, b) => a.name.localeCompare(b.name))
+            .map((b) => ({ label: b.name, value: b.code }));
+    }, [banksResponse]);
+
+    const savedAccount = savedAccountResponse?.data;
+
+    // Resolve default bank code & account number from saved payout account when untouched
+    const effectiveBankCode = useMemo(() => {
+        if (selectedBankCode !== null) return selectedBankCode;
+        if (savedAccount?.bankCode) return savedAccount.bankCode;
+        if (savedAccount?.bankName) {
+            const matched = bankOptions.find(
+                (opt) => opt.label.toLowerCase() === savedAccount.bankName.toLowerCase(),
+            );
+            if (matched) return matched.value;
+        }
+        return '035'; // WEMA BANK default
+    }, [selectedBankCode, savedAccount, bankOptions]);
+
+    const effectiveBankName = useMemo(() => {
+        const matched = bankOptions.find((opt) => opt.value === effectiveBankCode);
+        return matched?.label || savedAccount?.bankName || 'WEMA BANK';
+    }, [bankOptions, effectiveBankCode, savedAccount?.bankName]);
+
+    const effectiveAccountNumber =
+        accountNumberInput !== null ? accountNumberInput : (savedAccount?.accountNumber ?? '');
+
+    const cleanAccountNumber = effectiveAccountNumber.replace(/\D/g, '');
+    const canResolve =
+        isOpen && Boolean(effectiveBankCode) && ACCOUNT_NUMBER_PATTERN.test(cleanAccountNumber);
+
+    const { data: resolvedResponse, isFetching: isResolvingAccount } = useResolveAccountQuery(
+        { accountNumber: cleanAccountNumber, bankCode: effectiveBankCode },
+        { skip: !canResolve },
+    );
+
+    const resolvedAccountName = useMemo(() => {
+        const liveName = extractResolvedAccountName(resolvedResponse);
+        if (liveName) return liveName;
+        if (
+            savedAccount?.accountName &&
+            cleanAccountNumber === savedAccount.accountNumber
+        ) {
+            return savedAccount.accountName;
+        }
+        return '';
+    }, [resolvedResponse, savedAccount, cleanAccountNumber]);
+
+    const resetAndClose = () => {
+        if (isSubmitting) return;
+        setStep('form');
         setAmount('');
-        setAccountNumber('');
-        setAccountName('');
-        setIsSuccess(false);
-        setIsSubmitting(false);
+        setSelectedBankCode(null);
+        setAccountNumberInput(null);
+        setFormError(null);
         onClose();
     };
 
-    const handleWithdraw = (e: React.FormEvent) => {
-        e.preventDefault();
-        const numericAmount = Number(amount);
-        if (!numericAmount || numericAmount <= 0) return;
+    const numericAmount = Number(amount.replace(/,/g, ''));
 
-        setIsSubmitting(true);
-        setTimeout(() => {
-            setIsSubmitting(false);
-            setIsSuccess(true);
-            onSuccessWithdraw?.(numericAmount);
-        }, 1200);
+    const handleProceedToPin = (e: React.FormEvent) => {
+        e.preventDefault();
+        setFormError(null);
+
+        if (!Number.isFinite(numericAmount) || numericAmount <= 0) {
+            setFormError('Please enter a valid withdrawal amount.');
+            return;
+        }
+        if (numericAmount > currentBalance) {
+            setFormError(
+                `Insufficient balance. Available balance is NGN ${currentBalance.toLocaleString('en-US', {
+                    minimumFractionDigits: 2,
+                    maximumFractionDigits: 2,
+                })}.`,
+            );
+            return;
+        }
+        if (!effectiveBankCode) {
+            setFormError('Please select a destination bank.');
+            return;
+        }
+        if (!ACCOUNT_NUMBER_PATTERN.test(cleanAccountNumber)) {
+            setFormError('Please enter a valid 10-digit account number.');
+            return;
+        }
+
+        setStep('pin');
     };
 
+    const handlePinComplete = () => {
+        setIsSubmitting(true);
+        window.setTimeout(() => {
+            setIsSubmitting(false);
+            onSuccessWithdraw?.(numericAmount);
+            showSuccessToast(
+                'Withdrawal Initiated',
+                `NGN ${numericAmount.toLocaleString('en-US')} is on its way to ${effectiveBankName}.`,
+            );
+            setStep('form');
+            setAmount('');
+            setFormError(null);
+            onClose();
+        }, 600);
+    };
+
+    const modalTitle = step === 'form' ? 'Withdraw from Wallet' : 'Enter Transaction Pin';
+
     return (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-xs p-4 animate-fade-in">
-            <div
-                className="bg-white rounded-3xl shadow-xl w-full max-w-lg overflow-hidden animate-scale-in"
-                onClick={(e) => e.stopPropagation()}
-            >
-                {/* Header */}
-                <div className="flex items-center justify-between px-6 sm:px-8 pt-6 pb-4 border-b border-slate-100 bg-white">
-                    <h2 className="text-xl font-bold text-[#002E62]">Withdraw Money</h2>
-                    <button
-                        type="button"
-                        onClick={handleClose}
-                        className="w-8 h-8 rounded-full bg-[#EBF3FF] hover:bg-[#DBEAFE] text-slate-500 hover:text-[#002E62] flex items-center justify-center transition-colors cursor-pointer"
-                        title="Close modal"
-                    >
-                        <FiX className="h-4 w-4 stroke-[2.5]" />
-                    </button>
-                </div>
+        <Modal
+            isOpen={isOpen}
+            onClose={resetAndClose}
+            title={modalTitle}
+            maxWidth="max-w-[480px]"
+            closeOnBackdropClick={!isSubmitting}
+            closeOnEscape={!isSubmitting}
+            className="p-6 sm:p-7"
+        >
+            {step === 'form' ? (
+                <form onSubmit={handleProceedToPin} className="space-y-4 animate-fade-in">
+                    {formError && (
+                        <div
+                            role="alert"
+                            className="rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs sm:text-sm text-red-700"
+                        >
+                            {formError}
+                        </div>
+                    )}
 
-                {!isSuccess ? (
-                    <form onSubmit={handleWithdraw} className="p-6 sm:p-8 space-y-5">
-                        {/* Current Available Balance */}
-                        <div className="bg-[#F8FAFC] p-4 rounded-xl border border-slate-100 flex items-center justify-between">
-                            <div>
-                                <span className="text-xs text-slate-500 font-medium">Available Balance</span>
-                                <p className="text-lg font-bold text-[#002E62]">
-                                    NGN {currentBalance.toLocaleString('en-US', { minimumFractionDigits: 2 })}
+                    <Input
+                        id="withdraw-amount"
+                        name="amount"
+                        type="number"
+                        min="1"
+                        step="any"
+                        title="Withdrawal Amount"
+                        placeholder="Enter Amount to Withdraw"
+                        value={amount}
+                        onChange={(e) => setAmount(e.target.value)}
+                        required
+                    />
+
+                    <Select
+                        id="withdraw-bank"
+                        name="bank"
+                        title="Select Bank"
+                        placeholder={isLoadingBanks ? 'Loading banks...' : 'Select your bank'}
+                        options={bankOptions}
+                        value={effectiveBankCode}
+                        onChange={(code) => setSelectedBankCode(code)}
+                        disabled={isLoadingBanks}
+                        searchable
+                        searchPlaceholder="Search bank..."
+                        required
+                    />
+
+                    <div>
+                        <Input
+                            id="withdraw-account-number"
+                            name="accountNumber"
+                            title="Account Number"
+                            placeholder="Enter 10-digit account number"
+                            inputMode="numeric"
+                            maxLength={10}
+                            value={effectiveAccountNumber}
+                            onChange={(e) =>
+                                setAccountNumberInput(e.target.value.replace(/\D/g, '').slice(0, 10))
+                            }
+                            required
+                        />
+
+                        {/* Right-aligned resolved account holder name directly below input */}
+                        <div className="mt-1.5 min-h-[18px] text-right">
+                            {isResolvingAccount ? (
+                                <span className="inline-flex items-center gap-1.5 text-xs text-slate-400">
+                                    <span className="h-3 w-3 rounded-full border-2 border-slate-300 border-t-[#002E62] animate-spin" />
+                                    Verifying account...
+                                </span>
+                            ) : resolvedAccountName ? (
+                                <p className="text-xs font-medium text-[#52525B]">
+                                    {resolvedAccountName}
                                 </p>
-                            </div>
-                        </div>
-
-                        {/* Amount */}
-                        <div className="space-y-1.5">
-                            <label className="text-xs sm:text-sm font-bold text-[#002E62]">
-                                Withdrawal Amount (NGN)
-                            </label>
-                            <input
-                                type="number"
-                                required
-                                min="100"
-                                max={currentBalance}
-                                placeholder="e.g. 15000"
-                                value={amount}
-                                onChange={(e) => setAmount(e.target.value)}
-                                className="w-full px-4 py-3 bg-[#F8FAFC] border border-[#E0DEF7] rounded-lg text-sm text-slate-800 placeholder-[#94A3B8] focus:outline-none focus:bg-white focus:border-[#002E62] transition-colors"
-                            />
-                        </div>
-
-                        {/* Bank Select */}
-                        <div className="space-y-1.5">
-                            <label className="text-xs sm:text-sm font-bold text-[#002E62]">
-                                Select Destination Bank
-                            </label>
-                            <select
-                                value={bankName}
-                                onChange={(e) => setBankName(e.target.value)}
-                                className="w-full px-4 py-3 bg-[#F8FAFC] border border-[#E0DEF7] rounded-lg text-sm text-slate-800 focus:outline-none focus:bg-white focus:border-[#002E62] transition-colors"
-                            >
-                                <option value="GTBank">Guaranty Trust Bank (GTBank)</option>
-                                <option value="Access Bank">Access Bank</option>
-                                <option value="Zenith Bank">Zenith Bank</option>
-                                <option value="First Bank">First Bank of Nigeria</option>
-                                <option value="Wema Bank">Wema Bank</option>
-                                <option value="Kuda Bank">Kuda Microfinance Bank</option>
-                                <option value="OPay">OPay</option>
-                            </select>
-                        </div>
-
-                        {/* Account Number */}
-                        <div className="space-y-1.5">
-                            <label className="text-xs sm:text-sm font-bold text-[#002E62]">
-                                Account Number
-                            </label>
-                            <input
-                                type="text"
-                                required
-                                maxLength={10}
-                                placeholder="Enter 10-digit NUBAN"
-                                value={accountNumber}
-                                onChange={(e) => setAccountNumber(e.target.value)}
-                                className="w-full px-4 py-3 bg-[#F8FAFC] border border-[#E0DEF7] rounded-lg text-sm text-slate-800 placeholder-[#94A3B8] focus:outline-none focus:bg-white focus:border-[#002E62] transition-colors"
-                            />
-                        </div>
-
-                        {/* Account Name */}
-                        <div className="space-y-1.5">
-                            <label className="text-xs sm:text-sm font-bold text-[#002E62]">
-                                Account Name
-                            </label>
-                            <input
-                                type="text"
-                                required
-                                placeholder="Enter Account Holder Name"
-                                value={accountName}
-                                onChange={(e) => setAccountName(e.target.value)}
-                                className="w-full px-4 py-3 bg-[#F8FAFC] border border-[#E0DEF7] rounded-lg text-sm text-slate-800 placeholder-[#94A3B8] focus:outline-none focus:bg-white focus:border-[#002E62] transition-colors"
-                            />
-                        </div>
-
-                        {/* Action Buttons */}
-                        <div className="pt-2 flex items-center justify-end gap-3">
-                            <button
-                                type="button"
-                                onClick={handleClose}
-                                className="px-5 py-2.5 text-xs sm:text-sm font-semibold text-slate-600 hover:text-slate-900 transition-colors"
-                            >
-                                Cancel
-                            </button>
-                            <button
-                                type="submit"
-                                disabled={isSubmitting || !amount}
-                                className="px-7 py-3 bg-[#002E62] hover:bg-[#072440] text-white text-xs sm:text-sm font-semibold rounded-lg transition-colors cursor-pointer shadow-xs disabled:opacity-50"
-                            >
-                                {isSubmitting ? 'Processing...' : 'Withdraw Funds'}
-                            </button>
-                        </div>
-                    </form>
-                ) : (
-                    <div className="p-8 text-center space-y-4">
-                        <div className="w-14 h-14 rounded-full bg-[#E6F9F0] text-[#10B981] mx-auto flex items-center justify-center">
-                            <FiCheck className="h-8 w-8 stroke-[3]" />
-                        </div>
-                        <h3 className="text-xl font-bold text-[#002E62]">Withdrawal Initiated!</h3>
-                        <p className="text-xs sm:text-sm text-[#64748B] max-w-sm mx-auto">
-                            Your withdrawal of NGN {Number(amount).toLocaleString()} has been queued and will arrive in your bank account shortly.
-                        </p>
-                        <div className="pt-2">
-                            <button
-                                type="button"
-                                onClick={handleClose}
-                                className="px-8 py-2.5 bg-[#002E62] hover:bg-[#072440] text-white text-sm font-semibold rounded-lg transition-colors cursor-pointer"
-                            >
-                                Done
-                            </button>
+                            ) : null}
                         </div>
                     </div>
-                )}
-            </div>
-        </div>
+
+                    <div className="pt-2">
+                        <button
+                            type="submit"
+                            disabled={isResolvingAccount || !amount}
+                            className="px-6 py-2.5 bg-[#002E62] hover:bg-[#072440] text-white text-xs sm:text-sm font-semibold rounded-lg transition-colors cursor-pointer shadow-2xs disabled:opacity-50"
+                        >
+                            Withdraw Fund
+                        </button>
+                    </div>
+                </form>
+            ) : (
+                <div className="py-4 sm:py-6 text-center space-y-5 animate-fade-in">
+                    <p className="text-xs sm:text-sm text-[#3F3F46] leading-relaxed max-w-sm mx-auto">
+                        You are about to withdraw{' '}
+                        <span className="font-bold text-[#1F9D55]">
+                            NGN{numericAmount.toLocaleString('en-US')}
+                        </span>{' '}
+                        from your Kadamora wallet to{' '}
+                        <span className="font-bold text-[#0F172A]">
+                            {cleanAccountNumber} (
+                            {resolvedAccountName ? `${resolvedAccountName} | ` : ''}
+                            {effectiveBankName.toUpperCase()}).
+                        </span>
+                    </p>
+
+                    <p className="text-xs sm:text-sm text-[#3F3F46] font-medium">
+                        Enter your transaction Pin
+                    </p>
+
+                    <PinCodeInput
+                        key={`withdraw-pin-${String(isOpen)}`}
+                        length={4}
+                        disabled={isSubmitting}
+                        ariaLabelPrefix="Transaction PIN digit"
+                        onComplete={handlePinComplete}
+                    />
+
+                    {isSubmitting ? (
+                        <div className="flex items-center justify-center gap-2 text-xs text-slate-500 pt-1">
+                            <span className="h-3.5 w-3.5 rounded-full border-2 border-slate-300 border-t-[#16A34A] animate-spin" />
+                            <span>Processing withdrawal...</span>
+                        </div>
+                    ) : (
+                        <div className="pt-1">
+                            <button
+                                type="button"
+                                onClick={() => setStep('form')}
+                                className="text-xs font-semibold text-[#002E62] hover:underline cursor-pointer"
+                            >
+                                Edit withdrawal details
+                            </button>
+                        </div>
+                    )}
+                </div>
+            )}
+        </Modal>
     );
 }

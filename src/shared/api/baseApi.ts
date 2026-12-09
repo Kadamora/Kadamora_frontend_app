@@ -76,7 +76,29 @@ export const baseApi = createApi({
     reducerPath: 'api',
     baseQuery: baseQueryWithReauth,
     tagTypes: [
-        'Account', 'AdminAgent', 'AgentProfile', 'Property', 'Location', 'Notification', 'PropertyMgt', 'Favorites', 'Subscription', 'ServiceMarket', 'Timeline', 'Messages', 'AgentSettings', 'SupportTicket'
+        'Account',
+        'AdminAgent',
+        'AgentProfile',
+        'Property',
+        'Location',
+        'Notification',
+        'PropertyMgt',
+        'Favorites',
+        'Subscription',
+        'ServiceMarket',
+        'Timeline',
+        'Messages',
+        'AgentSettings',
+        'SupportTicket',
+        'HospitalityDestination',
+        'HospitalityEvent',
+        'HospitalityPark',
+        'HospitalityHotel',
+        'HospitalityArt',
+        'HospitalityReview',
+        'HospitalityBusiness',
+        'HospitalityTimeline',
+        'HospitalityTimelineComment',
     ] as const,
     endpoints: () => ({})
-});
+});

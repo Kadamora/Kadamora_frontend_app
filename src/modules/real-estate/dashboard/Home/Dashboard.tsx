@@ -6,7 +6,6 @@ import { useAppSelector } from '@store/hooks';
 export default function Dashboard() {
     const user = useAppSelector((s) => s.auth.user);
     const [searchQuery, setSearchQuery] = useState('');
-    const [selectedCategory, setSelectedCategory] = useState<'all' | 'available' | 'upcoming'>('all');
     const [showWelcome, setShowWelcome] = useState(() => {
         try {
             return localStorage.getItem('kadamora_hide_services_welcome') !== 'true';
@@ -29,30 +28,18 @@ export default function Dashboard() {
         return user.firstName ? `${user.firstName}` : 'there';
     }, [user]);
 
-    // Categories filter options
-    const categories: Array<{ id: 'all' | 'available' | 'upcoming'; label: string }> = [
-        { id: 'all', label: 'All Services' },
-        { id: 'available', label: 'Active Services' },
-        { id: 'upcoming', label: 'Coming Soon' },
-    ];
-
     const filteredServices = useMemo(() => {
         return services.filter((s: ServiceItem) => {
-            const matchesQuery =
-                !searchQuery.trim() ||
-                s.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
-                s.description.toLowerCase().includes(searchQuery.toLowerCase()) ||
-                (s.category && s.category.toLowerCase().includes(searchQuery.toLowerCase()));
-
-            if (!matchesQuery) return false;
-
-            if (selectedCategory === 'available') return s.active;
-            if (selectedCategory === 'upcoming') return !s.active;
-            return true;
+            if (!s.active) return false;
+            if (!searchQuery.trim()) return true;
+            const query = searchQuery.toLowerCase();
+            return (
+                s.title.toLowerCase().includes(query) ||
+                s.description.toLowerCase().includes(query) ||
+                Boolean(s.category && s.category.toLowerCase().includes(query))
+            );
         });
-    }, [searchQuery, selectedCategory]);
-
-    const activeCount = useMemo(() => services.filter((s) => s.active).length, []);
+    }, [searchQuery]);
 
     return (
         <div className="space-y-8 pb-12">
@@ -68,11 +55,6 @@ export default function Dashboard() {
 
                     <div className="relative z-10 flex flex-col md:flex-row md:items-center md:justify-between gap-6">
                         <div className="max-w-2xl space-y-3">
-                            {/* <div className="inline-flex items-center gap-2 rounded-full bg-white/10 px-3.5 py-1 text-xs font-semibold text-emerald-300 backdrop-blur-md border border-white/10">
-                                <span className="h-2 w-2 rounded-full bg-emerald-400 animate-ping" />
-                                Kadamora Multi-Service Portal
-                            </div> */}
-
                             <h1 className="text-2xl sm:text-3xl md:text-4xl font-extrabold tracking-tight text-white leading-tight">
                                 Welcome back, {displayName} <span className="inline-block">👋</span>
                             </h1>
@@ -90,7 +72,7 @@ export default function Dashboard() {
                             <button
                                 type="button"
                                 onClick={handleDismissWelcome}
-                                className="px-5 py-2.5 rounded-xl bg-white/15 hover:bg-white/25 text-white text-xs sm:text-sm font-semibold backdrop-blur-sm border border-white/20 transition-all hover:scale-[1.02] active:scale-[0.98]"
+                                className="px-5 py-2.5 rounded-xl bg-white/15 hover:bg-white/25 text-white text-xs sm:text-sm font-semibold backdrop-blur-sm border border-white/20 transition-all hover:scale-[1.02] active:scale-[0.98] cursor-pointer"
                             >
                                 Got It, Dismiss
                             </button>
@@ -99,34 +81,13 @@ export default function Dashboard() {
                 </section>
             )}
 
-            {/* Hub Controls Header: Search & Category Chips */}
+            {/* Hub Controls Header: Title & Search */}
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-gray-100 pb-5">
                 <div>
                     <h2 className="text-xl sm:text-2xl font-bold text-[#002E62]">Kadamora Services</h2>
-                    <p className="text-xs sm:text-sm text-gray-500 mt-0.5">
-                        {activeCount} active platforms ready for your account
-                    </p>
                 </div>
 
                 <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
-                    {/* Filter Pills */}
-                    <div className="inline-flex rounded-xl bg-gray-100/80 p-1 border border-gray-200/60 self-start sm:self-auto">
-                        {categories.map((cat) => (
-                            <button
-                                key={cat.id}
-                                type="button"
-                                onClick={() => setSelectedCategory(cat.id)}
-                                className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all ${
-                                    selectedCategory === cat.id
-                                        ? 'bg-white text-[#002E62] shadow-xs'
-                                        : 'text-gray-500 hover:text-gray-800'
-                                }`}
-                            >
-                                {cat.label}
-                            </button>
-                        ))}
-                    </div>
-
                     {/* Search Input */}
                     <div className="relative min-w-[220px]">
                         <svg
@@ -153,7 +114,7 @@ export default function Dashboard() {
                             <button
                                 type="button"
                                 onClick={() => setSearchQuery('')}
-                                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 text-xs"
+                                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 text-xs cursor-pointer"
                             >
                                 ✕
                             </button>
@@ -183,17 +144,14 @@ export default function Dashboard() {
                             </div>
                             <h3 className="text-base font-semibold text-gray-800">No services found</h3>
                             <p className="text-sm text-gray-500 mt-1 max-w-sm mx-auto">
-                                No service matched your filter “{searchQuery}”. Try clearing the search or choosing another category.
+                                No service matched your search “{searchQuery}”. Try clearing the search.
                             </p>
                             <button
                                 type="button"
-                                onClick={() => {
-                                    setSearchQuery('');
-                                    setSelectedCategory('all');
-                                }}
-                                className="mt-4 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold transition-colors"
+                                onClick={() => setSearchQuery('')}
+                                className="mt-4 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold transition-colors cursor-pointer"
                             >
-                                Reset Filters
+                                Clear Search
                             </button>
                         </div>
                     )}

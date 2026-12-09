@@ -28,6 +28,7 @@ interface TableProps<T = any> {
     rowClassName?: string | ((item: T, idx: number) => string);
     containerClassName?: string;
     emptyText?: string;
+    onRowClick?: (item: T, idx: number) => void;
     // pagination / summary
     start?: number;
     end?: number;
@@ -49,6 +50,7 @@ export default function Table<T>({
     rowClassName = 'border-b border-[#F5F7FA] hover:bg-[#E8ECEE]/60 transition-colors',
     containerClassName = '',
     emptyText = 'No data available',
+    onRowClick,
     start,
     end,
     total,
@@ -106,9 +108,13 @@ export default function Table<T>({
                                 const computedRowClass =
                                     typeof rowClassName === 'function'
                                         ? rowClassName(item, idx)
-                                        : `${bgClass} ${rowClassName}`;
+                                        : `${bgClass} ${rowClassName} ${onRowClick ? 'cursor-pointer' : ''}`;
                                 return (
-                                    <tr key={(item as any).id ?? (item as any).key ?? idx} className={computedRowClass}>
+                                    <tr
+                                        key={(item as any).id ?? (item as any).key ?? idx}
+                                        onClick={onRowClick ? () => onRowClick(item, idx) : undefined}
+                                        className={computedRowClass}
+                                    >
                                         {rawColumns.map((col) => {
                                             const val = (item as any)[col.key];
                                             const alignClass =

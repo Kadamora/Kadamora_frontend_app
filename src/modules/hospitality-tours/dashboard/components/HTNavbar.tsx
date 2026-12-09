@@ -34,11 +34,11 @@ export default function HTNavbar({
         <header className="sticky top-0 z-20 bg-[#F8FAFC]/90 backdrop-blur-md px-6 py-3 flex items-center justify-between">
             {/* Left Side: Title & Mobile Menu Hamburger & Dynamic Breadcrumbs */}
             <div className="flex items-center gap-3">
-                <div className="flex md:hidden">
+                <div className="flex lg:hidden">
                     <button
                         type="button"
                         onClick={onToggleMobileSidebar}
-                        className="items-center justify-center p-2 rounded-lg text-gray-600 hover:bg-white hover:text-gray-900 border border-gray-200 transition-colors"
+                        className="inline-flex items-center justify-center p-2 rounded-lg text-gray-600 hover:bg-white hover:text-gray-900 border border-gray-200 transition-colors cursor-pointer"
                         aria-label="Open sidebar menu"
                     >
                         <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">

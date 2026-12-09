@@ -18,6 +18,8 @@ export interface StatCardProps {
     className?: string;
     /** `compact` is the original dense card, `comfortable` has roomier padding. */
     variant?: 'compact' | 'comfortable';
+    /** When true, renders the metric value above the title label. */
+    valueFirst?: boolean;
 }
 
 const ACCENT_STYLES: Record<StatAccent, string> = {
@@ -38,6 +40,7 @@ export default function StatCard({
     onActionClick,
     className = '',
     variant = 'compact',
+    valueFirst = false,
 }: StatCardProps) {
     const renderedIcon = icon ? (
         accent ? (
@@ -107,8 +110,19 @@ export default function StatCard({
             <div className="flex items-center gap-3">
                 {renderedIcon}
                 <div>
-                    <span className="text-xs text-[#52525B] block">{title}</span>
-                    <span className="text-xl font-semibold text-[#002E62] block">{value}</span>
+                    {valueFirst ? (
+                        <>
+                            <span className="text-xl font-bold text-[#002E62] block leading-tight">
+                                {value}
+                            </span>
+                            <span className="text-xs text-[#71717A] block mt-0.5">{title}</span>
+                        </>
+                    ) : (
+                        <>
+                            <span className="text-xs text-[#52525B] block">{title}</span>
+                            <span className="text-xl font-semibold text-[#002E62] block">{value}</span>
+                        </>
+                    )}
                 </div>
             </div>
             {onActionClick && (

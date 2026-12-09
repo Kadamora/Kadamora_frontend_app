@@ -1,114 +1,134 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import Input from '@shared/components/Forms/Input';
 import Select from '@shared/components/Forms/Select';
 import PhoneNumberInput from '@shared/components/Forms/PhoneNumberInput';
+import {
+    useGetCountriesQuery,
+    useGetStatesByCountryQuery,
+} from '@modules/real-estate/api/locations';
 import StepProgressIndicator from './StepProgressIndicator';
+import {
+    BUSINESS_PHONE_PATTERN,
+    normalizeBusinessPhone,
+} from '../../utils/businessValidation';
 
 export interface BusinessDetailsFormData {
     businessName: string;
     businessPhone: string;
     address: string;
     state: string;
+    stateId: string;
 }
 
 export interface Step4BusinessDetailsProps {
     initialData: BusinessDetailsFormData;
     onPrevious: () => void;
     onNext: (data: BusinessDetailsFormData) => void;
+    currentStep?: number;
+    totalSteps?: number;
+    previousLabel?: string;
 }
-
-const NIGERIAN_STATES = [
-    { label: 'Abia', value: 'Abia' },
-    { label: 'Adamawa', value: 'Adamawa' },
-    { label: 'Akwa Ibom', value: 'Akwa Ibom' },
-    { label: 'Anambra', value: 'Anambra' },
-    { label: 'Bauchi', value: 'Bauchi' },
-    { label: 'Bayelsa', value: 'Bayelsa' },
-    { label: 'Benue', value: 'Benue' },
-    { label: 'Borno', value: 'Borno' },
-    { label: 'Cross River', value: 'Cross River' },
-    { label: 'Delta', value: 'Delta' },
-    { label: 'Ebonyi', value: 'Ebonyi' },
-    { label: 'Edo', value: 'Edo' },
-    { label: 'Ekiti', value: 'Ekiti' },
-    { label: 'Enugu', value: 'Enugu' },
-    { label: 'FCT - Abuja', value: 'Abuja' },
-    { label: 'Gombe', value: 'Gombe' },
-    { label: 'Imo', value: 'Imo' },
-    { label: 'Jigawa', value: 'Jigawa' },
-    { label: 'Kaduna', value: 'Kaduna' },
-    { label: 'Kano', value: 'Kano' },
-    { label: 'Katsina', value: 'Katsina' },
-    { label: 'Kebbi', value: 'Kebbi' },
-    { label: 'Kogi', value: 'Kogi' },
-    { label: 'Kwara', value: 'Kwara' },
-    { label: 'Lagos', value: 'Lagos' },
-    { label: 'Nasarawa', value: 'Nasarawa' },
-    { label: 'Niger', value: 'Niger' },
-    { label: 'Ogun', value: 'Ogun' },
-    { label: 'Ondo', value: 'Ondo' },
-    { label: 'Osun', value: 'Osun' },
-    { label: 'Oyo', value: 'Oyo' },
-    { label: 'Plateau', value: 'Plateau' },
-    { label: 'Rivers', value: 'Rivers' },
-    { label: 'Sokoto', value: 'Sokoto' },
-    { label: 'Taraba', value: 'Taraba' },
-    { label: 'Yobe', value: 'Yobe' },
-    { label: 'Zamfara', value: 'Zamfara' },
-];
 
 export default function Step4BusinessDetails({
     initialData,
     onPrevious,
     onNext,
+    currentStep = 2,
+    totalSteps = 4,
+    previousLabel = 'Previous',
 }: Step4BusinessDetailsProps) {
     const [formData, setFormData] = useState<BusinessDetailsFormData>(initialData);
     const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
+    // Fetch Nigeria states from GET /api/v1/locations/countries/{countryId}/states
+    const { data: countriesResponse, isLoading: loadingCountries } = useGetCountriesQuery();
+
+    const nigeriaCountryId = useMemo(() => {
+        const countries = countriesResponse?.data || countriesResponse?.response?.countries || [];
+        const ng = countries.find(
+            (c) =>
+                c.name?.toLowerCase() === 'nigeria' ||
+                (c as { code?: string }).code?.toUpperCase() === 'NG',
+        );
+        return ng?.id || (countries.length > 0 ? countries[0].id : '');
+    }, [countriesResponse]);
+
+    const { data: statesResponse, isLoading: loadingStates } = useGetStatesByCountryQuery(
+        nigeriaCountryId,
+        { skip: !nigeriaCountryId },
+    );
+
+    const stateOptions = useMemo(() => {
+        const list = statesResponse?.data || statesResponse?.response?.states || [];
+        return list.map((s) => ({
+            label: s.name,
+            value: s.id,
+        }));
+    }, [statesResponse]);
+
+    const isStatesLoading = loadingCountries || loadingStates;
+
     const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-        setFormData({ ...formData, [e.target.name]: e.target.value });
+        setFormData((prev) => ({ ...prev, [e.target.name]: e.target.value }));
     };
 
     const handlePhoneChange = (phone: string) => {
-        setFormData({ ...formData, businessPhone: phone });
+        setFormData((prev) => ({ ...prev, businessPhone: phone }));
     };
 
-    const handleStateChange = (selectedState: string) => {
-        setFormData({ ...formData, state: selectedState });
+    const handleStateChange = (selectedStateId: string) => {
+        const matched = stateOptions.find((opt) => opt.value === selectedStateId);
+        setFormData((prev) => ({
+            ...prev,
+            stateId: selectedStateId,
+            state: matched?.label || '',
+        }));
     };
 
     const handleSubmit = (e: React.FormEvent) => {
         e.preventDefault();
 
-        if (!formData.businessName.trim()) {
-            setErrorMessage('Please enter your business name.');
+        const trimmedName = formData.businessName.trim();
+        const normalizedPhone = normalizeBusinessPhone(formData.businessPhone);
+        const trimmedAddress = formData.address.trim();
+
+        if (trimmedName.length < 2 || trimmedName.length > 150) {
+            setErrorMessage('Business name must be between 2 and 150 characters.');
             return;
         }
 
-        if (!formData.businessPhone.trim()) {
-            setErrorMessage('Please enter your business phone number.');
+        if (!BUSINESS_PHONE_PATTERN.test(normalizedPhone)) {
+            setErrorMessage('Please enter a valid business phone number (e.g. +2348012345678).');
             return;
         }
 
-        if (!formData.address.trim()) {
-            setErrorMessage('Please enter your business address.');
+        if (trimmedAddress.length < 5 || trimmedAddress.length > 255) {
+            setErrorMessage('Business address must be between 5 and 255 characters.');
             return;
         }
 
-        if (!formData.state) {
-            setErrorMessage('Please select a state.');
+        if (!formData.stateId) {
+            setErrorMessage('Please select your state.');
             return;
         }
+
+        const matchedState = stateOptions.find((opt) => opt.value === formData.stateId);
 
         setErrorMessage(null);
-        onNext(formData);
+        onNext({
+            businessName: trimmedName,
+            businessPhone: normalizedPhone,
+            address: trimmedAddress,
+            stateId: formData.stateId,
+            state: matchedState?.label || formData.state,
+        });
     };
 
     return (
         <div className="w-full max-w-md mx-auto">
-            <StepProgressIndicator currentStep={2} />
+            <StepProgressIndicator currentStep={currentStep} totalSteps={totalSteps} />
 
-            <h1 className="text-[30px] sm:text-3xl lg:text-[42px] font-bold text-secondary leading-tight">
+            <h1 className="text-[28px] sm:text-3xl lg:text-[38px] font-bold text-secondary leading-tight">
                 Your Business Details
             </h1>
             <p className="text-gray-600 mt-1.5 text-sm sm:text-base">
@@ -132,6 +152,8 @@ export default function Step4BusinessDetails({
                     placeholder="Enter business name"
                     value={formData.businessName}
                     onChange={handleChange}
+                    minLength={2}
+                    maxLength={150}
                     required
                 />
 
@@ -139,6 +161,7 @@ export default function Step4BusinessDetails({
                     id="businessPhone"
                     name="businessPhone"
                     title="Business Phone Number"
+                    placeholder="Enter business phone number"
                     value={formData.businessPhone}
                     onChange={handlePhoneChange}
                     required
@@ -151,6 +174,8 @@ export default function Step4BusinessDetails({
                     placeholder="Enter Address"
                     value={formData.address}
                     onChange={handleChange}
+                    minLength={5}
+                    maxLength={255}
                     required
                 />
 
@@ -158,10 +183,13 @@ export default function Step4BusinessDetails({
                     id="state"
                     name="state"
                     title="State"
-                    options={NIGERIAN_STATES}
-                    placeholder="Select State"
-                    value={formData.state}
+                    options={stateOptions}
+                    placeholder={isStatesLoading ? 'Loading states...' : 'Select State'}
+                    value={formData.stateId}
                     onChange={handleStateChange}
+                    disabled={isStatesLoading}
+                    searchable
+                    searchPlaceholder="Search Nigerian state..."
                     required
                 />
 
@@ -169,14 +197,15 @@ export default function Step4BusinessDetails({
                     <button
                         type="button"
                         onClick={onPrevious}
-                        className="w-1/2 border border-[#CCE3FD] bg-[#EBF3FC] text-secondary font-medium py-3 rounded-xl hover:bg-[#DDEBFA] transition-colors"
+                        className="w-1/2 border border-[#CCE3FD] bg-[#EBF3FC] text-secondary font-medium py-3 rounded-xl hover:bg-[#DDEBFA] transition-colors cursor-pointer"
                     >
-                        Previous
+                        {previousLabel}
                     </button>
 
                     <button
                         type="submit"
-                        className="w-1/2 bg-[#002D62] text-white font-medium py-3 rounded-xl hover:bg-[#002550] transition-colors shadow-sm"
+                        disabled={isStatesLoading}
+                        className="w-1/2 bg-[#002D62] text-white font-medium py-3 rounded-xl hover:bg-[#002550] transition-colors shadow-sm disabled:opacity-60 cursor-pointer"
                     >
                         Proceed
                     </button>

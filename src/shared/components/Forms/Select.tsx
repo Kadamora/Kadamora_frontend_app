@@ -16,6 +16,8 @@ interface SelectProps {
     onChange?: (value: string) => void;
     required?: boolean;
     disabled?: boolean;
+    searchable?: boolean;
+    searchPlaceholder?: string;
     id?: string;
     name?: string;
 }
@@ -30,10 +32,13 @@ export default function Select({
     onChange,
     required,
     disabled,
+    searchable = false,
+    searchPlaceholder = 'Search...',
     id,
     name,
 }: SelectProps) {
     const [isOpen, setIsOpen] = useState(false);
+    const [searchQuery, setSearchQuery] = useState('');
     const [selectedOption, setSelectedOption] = useState<SelectOption | null>(
         value ? options.find((opt) => opt.value === value) || null : null,
     );
@@ -43,6 +48,7 @@ export default function Select({
         const handleClickOutside = (event: MouseEvent) => {
             if (selectRef.current && !selectRef.current.contains(event.target as Node)) {
                 setIsOpen(false);
+                setSearchQuery('');
             }
         };
 
@@ -54,18 +60,28 @@ export default function Select({
         if (value) {
             const option = options.find((opt) => opt.value === value);
             setSelectedOption(option || null);
+        } else {
+            setSelectedOption(null);
         }
     }, [value, options]);
+
+    const filteredOptions = searchable && searchQuery.trim()
+        ? options.filter((opt) => opt.label.toLowerCase().includes(searchQuery.trim().toLowerCase()))
+        : options;
 
     const handleSelect = (option: SelectOption) => {
         setSelectedOption(option);
         setIsOpen(false);
+        setSearchQuery('');
         onChange?.(option.value);
     };
 
     const toggleDropdown = () => {
         if (!disabled) {
-            setIsOpen(!isOpen);
+            setIsOpen((prev) => {
+                if (prev) setSearchQuery('');
+                return !prev;
+            });
         }
     };
     return (
@@ -109,17 +125,36 @@ export default function Select({
                 {/* Dropdown options */}
                 {isOpen && (
                     <div className="absolute top-full left-0 right-0 mt-1 bg-white border border-[#E0DEF7] rounded-lg shadow-lg z-50 max-h-60 overflow-y-auto">
-                        {options.map((option) => (
+                        {searchable && (
+                            <div className="sticky top-0 bg-white p-2 border-b border-[#F1F5F9] z-10">
+                                <input
+                                    type="text"
+                                    value={searchQuery}
+                                    onChange={(e) => setSearchQuery(e.target.value)}
+                                    placeholder={searchPlaceholder}
+                                    onClick={(e) => e.stopPropagation()}
+                                    className="w-full px-3 py-2 text-[13px] border border-[#E0DEF7] rounded-md bg-[#F7F7FD] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#002E62]/40"
+                                    autoFocus
+                                />
+                            </div>
+                        )}
+                        {filteredOptions.map((option) => (
                             <div
                                 key={option.value}
                                 onClick={() => handleSelect(option)}
-                                className="w-full px-4 py-3 cursor-pointer text-left text-[14px] text-[#374151] hover:bg-[#F7F7FD] focus:bg-[#F7F7FD] focus:outline-none transition-colors border-b border-[#F1F5F9] last:border-b-0 flex items-center justify-start"
+                                className={`w-full px-4 py-3 cursor-pointer text-left text-[14px] hover:bg-[#F7F7FD] focus:bg-[#F7F7FD] focus:outline-none transition-colors border-b border-[#F1F5F9] last:border-b-0 flex items-center justify-start ${
+                                    selectedOption?.value === option.value
+                                        ? 'bg-[#F7F7FD] font-semibold text-[#002E62]'
+                                        : 'text-[#374151]'
+                                }`}
                             >
                                 <span className="text-left truncate">{option.label}</span>
                             </div>
                         ))}
-                        {options.length === 0 && (
-                            <div className="px-4 py-3 text-left text-[14px] text-[#64748B]">No options available</div>
+                        {filteredOptions.length === 0 && (
+                            <div className="px-4 py-3 text-left text-[14px] text-[#64748B]">
+                                {searchable && searchQuery.trim() ? 'No matching options' : 'No options available'}
+                            </div>
                         )}
                     </div>
                 )}

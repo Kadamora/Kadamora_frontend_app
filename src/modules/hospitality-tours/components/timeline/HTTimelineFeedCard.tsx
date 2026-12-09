@@ -1,8 +1,20 @@
-import { FiMoreHorizontal } from 'react-icons/fi';
-import type { TimelinePost } from '../../types';
+import { FiMoreHorizontal, FiPlay, FiShare2, FiThumbsUp, FiMessageSquare } from 'react-icons/fi';
+import UserAvatar from '@shared/components/Avatar/UserAvatar';
+import ContextMenu from '@shared/components/ContextMenu/ContextMenu';
+import { showSuccessToast } from '@shared/components/Toast/Toast';
+import type { HospitalityTimelinePostCard } from '../../types/timeline.types';
+import {
+    extractYouTubeVideoId,
+    formatCompactCount,
+    formatModuleLabel,
+    formatRelativeTime,
+    getPostThumbnail,
+    getTimelineAuthorAvatar,
+    getTimelineAuthorName,
+} from '../../utils/timelineHelpers';
 
-interface HTTimelineFeedCardProps {
-    post: TimelinePost;
+export interface HTTimelineFeedCardProps {
+    post: HospitalityTimelinePostCard;
     onClick?: () => void;
     className?: string;
 }
@@ -12,71 +24,119 @@ export default function HTTimelineFeedCard({
     onClick,
     className = '',
 }: HTTimelineFeedCardProps) {
-    const formatViews = (count: number) => {
-        if (count >= 1_000_000) return `${(count / 1_000_000).toFixed(1)}M`;
-        if (count >= 1_000) return `${(count / 1_000).toFixed(1)}K`;
-        return count.toString();
+    const thumbnail = getPostThumbnail(post);
+    const authorName = getTimelineAuthorName(post.author);
+    const authorAvatar = getTimelineAuthorAvatar(post.author);
+    const postedAgo = formatRelativeTime(post.createdAt);
+    const moduleLabel = formatModuleLabel(post.module, post.moduleLabel);
+    const hasYouTube = Boolean(extractYouTubeVideoId(post.youtubeUrl));
+
+    const handleCopyLink = () => {
+        const shareUrl = `${window.location.origin}/hospitality-tours/dashboard/timeline/${post.id}`;
+        if (navigator.clipboard?.writeText) {
+            navigator.clipboard.writeText(shareUrl).catch(() => {});
+        }
+        showSuccessToast('Link Copied', 'Post link has been copied to your clipboard.');
     };
 
     return (
-        <div
+        <article
             onClick={onClick}
-            className={`group bg-white rounded-[14px] overflow-hidden hover:shadow-sm transition-all cursor-pointer flex flex-col ${
-                post.isWide ? 'col-span-1 md:col-span-2' : ''
-            } ${className}`}
+            className={`group bg-white rounded-[14px] overflow-hidden border border-slate-100 hover:shadow-md transition-all cursor-pointer flex flex-col ${className}`}
         >
-            {/* Top Cover Image with Duration Badge */}
-            <div className="relative h-[330px] w-full overflow-hidden">
-                <img
-                    src={post.coverUrl}
-                    alt={post.title}
-                    className="w-full h-full  transition-transform duration-300 group-hover:scale-102"
-                />
-                {/* Duration Badge Bottom Right */}
-                <div className="absolute bottom-2 right-2 bg-[#7B7B7B] border border-[#828282] text-white text-[11px] font-medium px-2 py-0.5 rounded-[13px]">
-                    {post.durationLabel || '20:08'}
-                </div>
+            {/* Top Cover Media */}
+            <div className="relative h-[280px] sm:h-[310px] w-full overflow-hidden bg-slate-100">
+                {thumbnail.isVideoFile ? (
+                    <video
+                        src={thumbnail.url}
+                        muted
+                        playsInline
+                        preload="metadata"
+                        className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
+                    />
+                ) : (
+                    <img
+                        src={thumbnail.url}
+                        alt={post.title}
+                        onError={(e) => {
+                            (e.currentTarget as HTMLImageElement).src =
+                                '/assets/images/ht_hero_slide_1.png';
+                        }}
+                        className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
+                    />
+                )}
+
+                {/* Module Pill Top Left */}
+                <span className="absolute top-3 left-3 bg-white/90 backdrop-blur-xs text-[#002E62] text-[11px] font-semibold px-2.5 py-1 rounded-full shadow-2xs">
+                    {moduleLabel}
+                </span>
+
+                {/* Video / YouTube Indicator Bottom Right */}
+                {(thumbnail.isVideoContent || hasYouTube || thumbnail.durationLabel) && (
+                    <div className="absolute bottom-2.5 right-2.5 inline-flex items-center gap-1 bg-black/70 backdrop-blur-xs text-white text-[11px] font-medium px-2.5 py-0.5 rounded-full">
+                        <FiPlay className="h-3 w-3" />
+                        <span>{thumbnail.durationLabel || (hasYouTube ? 'YouTube' : 'Video')}</span>
+                    </div>
+                )}
             </div>
 
             {/* Bottom Details Row */}
-            <div className="p-4 flex items-start justify-between gap-3">
-                <div className="flex items-center gap-2 flex-1 min-w-0">
-                    {/* Publisher Avatar Circle */}
-                    <div className="h-11 w-11 rounded-full bg-[#EBF3FF] border border-[#D4D4D8] text-[#002E62] font-bold text-xs flex items-center justify-center shrink-0 overflow-hidden">
-                        {post.channelAvatarUrl ? (
-                            <img src={post.channelAvatarUrl} alt={post.channel} className="w-full h-full object-cover" />
-                        ) : (
-                            post.channel.slice(0, 2).toUpperCase()
-                        )}
-                    </div>
+            <div className="p-4 flex items-start justify-between gap-3 flex-1">
+                <div className="flex items-start gap-2.5 flex-1 min-w-0">
+                    <UserAvatar name={authorName} src={authorAvatar} size="lg" />
 
-                    <div className="min-w-0 flex-1 ">
-                        <h4 className="font-semibold text-sm text-[#002E62] truncate group-hover:text-[#002E62] transition-colors">
+                    <div className="min-w-0 flex-1">
+                        <h4 className="font-semibold text-sm text-[#002E62] line-clamp-1 group-hover:text-[#072440] transition-colors">
                             {post.title}
                         </h4>
-                       <div className='text-xs text-[#52525B] truncate'>
-                         <p>
-                            {post.channel}
-                        </p>
-                        <p>
-                            {formatViews(post.views)} Views • {post.postedAgo}
-                        </p>
-                       </div>
+                        <div className="text-xs text-[#52525B] mt-0.5 space-y-0.5">
+                            <p className="truncate font-medium">{authorName}</p>
+                            <p className="truncate text-[#71717A]">
+                                {formatCompactCount(post.viewsCount)} Views
+                                {postedAgo ? ` • ${postedAgo}` : ''}
+                            </p>
+                        </div>
+
+                        <div className="flex items-center gap-3 mt-2 text-[11px] text-[#71717A]">
+                            <span className="inline-flex items-center gap-1">
+                                <FiThumbsUp className="h-3 w-3" />
+                                {formatCompactCount(post.likesCount)}
+                            </span>
+                            <span className="inline-flex items-center gap-1">
+                                <FiMessageSquare className="h-3 w-3" />
+                                {formatCompactCount(post.commentsCount)}
+                            </span>
+                        </div>
                     </div>
                 </div>
 
-                {/* Options Menu Button */}
-                <button
-                    type="button"
+                {/* Options Menu */}
+                <div
                     onClick={(e) => {
                         e.stopPropagation();
                     }}
-                    className="text-[#D4D4D8] hover:text-slate-500 border border-[#D4D4D8] p-1 rounded-full hover:bg-slate-100 transition-colors cursor-pointer"
-                    aria-label="Options"
+                    className="shrink-0"
                 >
-                    <FiMoreHorizontal className="h-5 w-5" />
-                </button>
+                    <ContextMenu
+                        trigger={
+                            <button
+                                type="button"
+                                className="text-[#71717A] hover:text-[#002E62] border border-[#D4D4D8] p-1 rounded-full hover:bg-slate-100 transition-colors cursor-pointer"
+                                aria-label="Post options"
+                            >
+                                <FiMoreHorizontal className="h-4 w-4" />
+                            </button>
+                        }
+                        items={[
+                            {
+                                label: 'Copy Link',
+                                icon: <FiShare2 className="h-4 w-4" />,
+                                onClick: handleCopyLink,
+                            },
+                        ]}
+                    />
+                </div>
             </div>
-        </div>
+        </article>
     );
 }

@@ -1,50 +1,85 @@
+import { useMemo } from 'react';
 import Input from '@shared/components/Forms/Input';
 import Select from '@shared/components/Forms/Select';
 import { useHTListingForm } from '../useHTListingForm';
 import { FiMapPin } from 'react-icons/fi';
+import { useGetCountriesQuery, useGetStatesByCountryQuery } from '@modules/real-estate/api/locations';
 
-const NIGERIA_STATES = [
-    { label: 'Abia', value: 'abia' },
-    { label: 'Adamawa', value: 'adamawa' },
-    { label: 'Akwa Ibom', value: 'akwa_ibom' },
-    { label: 'Anambra', value: 'anambra' },
-    { label: 'Bauchi', value: 'bauchi' },
-    { label: 'Bayelsa', value: 'bayelsa' },
-    { label: 'Benue', value: 'benue' },
-    { label: 'Borno', value: 'borno' },
-    { label: 'Cross River', value: 'cross_river' },
-    { label: 'Delta', value: 'delta' },
-    { label: 'Ebonyi', value: 'ebonyi' },
-    { label: 'Edo', value: 'edo' },
-    { label: 'Ekiti', value: 'ekiti' },
-    { label: 'Enugu', value: 'enugu' },
-    { label: 'FCT Abuja', value: 'fct' },
-    { label: 'Gombe', value: 'gombe' },
-    { label: 'Imo', value: 'imo' },
-    { label: 'Jigawa', value: 'jigawa' },
-    { label: 'Kaduna', value: 'kaduna' },
-    { label: 'Kano', value: 'kano' },
-    { label: 'Katsina', value: 'katsina' },
-    { label: 'Kebbi', value: 'kebbi' },
-    { label: 'Kogi', value: 'kogi' },
-    { label: 'Kwara', value: 'kwara' },
-    { label: 'Lagos', value: 'lagos' },
-    { label: 'Nasarawa', value: 'nasarawa' },
-    { label: 'Niger', value: 'niger' },
-    { label: 'Ogun', value: 'ogun' },
-    { label: 'Ondo', value: 'ondo' },
-    { label: 'Osun', value: 'osun' },
-    { label: 'Oyo', value: 'oyo' },
-    { label: 'Plateau', value: 'plateau' },
-    { label: 'Rivers', value: 'rivers' },
-    { label: 'Sokoto', value: 'sokoto' },
-    { label: 'Taraba', value: 'taraba' },
-    { label: 'Yobe', value: 'yobe' },
-    { label: 'Zamfara', value: 'zamfara' },
+const FALLBACK_NIGERIA_STATES = [
+    { label: 'Abia', value: 'Abia' },
+    { label: 'Adamawa', value: 'Adamawa' },
+    { label: 'Akwa Ibom', value: 'Akwa Ibom' },
+    { label: 'Anambra', value: 'Anambra' },
+    { label: 'Bauchi', value: 'Bauchi' },
+    { label: 'Bayelsa', value: 'Bayelsa' },
+    { label: 'Benue', value: 'Benue' },
+    { label: 'Borno', value: 'Borno' },
+    { label: 'Cross River', value: 'Cross River' },
+    { label: 'Delta', value: 'Delta' },
+    { label: 'Ebonyi', value: 'Ebonyi' },
+    { label: 'Edo', value: 'Edo' },
+    { label: 'Ekiti', value: 'Ekiti' },
+    { label: 'Enugu', value: 'Enugu' },
+    { label: 'FCT Abuja', value: 'FCT' },
+    { label: 'Gombe', value: 'Gombe' },
+    { label: 'Imo', value: 'Imo' },
+    { label: 'Jigawa', value: 'Jigawa' },
+    { label: 'Kaduna', value: 'Kaduna' },
+    { label: 'Kano', value: 'Kano' },
+    { label: 'Katsina', value: 'Katsina' },
+    { label: 'Kebbi', value: 'Kebbi' },
+    { label: 'Kogi', value: 'Kogi' },
+    { label: 'Kwara', value: 'Kwara' },
+    { label: 'Lagos', value: 'Lagos' },
+    { label: 'Nasarawa', value: 'Nasarawa' },
+    { label: 'Niger', value: 'Niger' },
+    { label: 'Ogun', value: 'Ogun' },
+    { label: 'Ondo', value: 'Ondo' },
+    { label: 'Osun', value: 'Osun' },
+    { label: 'Oyo', value: 'Oyo' },
+    { label: 'Plateau', value: 'Plateau' },
+    { label: 'Rivers', value: 'Rivers' },
+    { label: 'Sokoto', value: 'Sokoto' },
+    { label: 'Taraba', value: 'Taraba' },
+    { label: 'Yobe', value: 'Yobe' },
+    { label: 'Zamfara', value: 'Zamfara' },
 ];
 
 export default function LocationContactStep() {
     const { state, updateField } = useHTListingForm();
+
+    // Dynamically retrieve Nigerian states from API
+    const { data: countriesResponse, isLoading: loadingCountries } = useGetCountriesQuery();
+
+    const nigeriaCountryId = useMemo(() => {
+        const countries = countriesResponse?.data || countriesResponse?.response?.countries || [];
+        const ng = countries.find(
+            (c) => c.name?.toLowerCase() === 'nigeria' || (c as any).code?.toUpperCase() === 'NG'
+        );
+        return ng?.id || (countries.length > 0 ? countries[0].id : '');
+    }, [countriesResponse]);
+
+    const { data: statesResponse, isLoading: loadingStates } = useGetStatesByCountryQuery(
+        nigeriaCountryId,
+        { skip: !nigeriaCountryId }
+    );
+
+    const stateOptions = useMemo(() => {
+        const list = statesResponse?.data || statesResponse?.response?.states || [];
+        if (list.length > 0) {
+            return list.map((s) => ({
+                label: s.name,
+                value: s.id, // UUID for stateId
+            }));
+        }
+        return FALLBACK_NIGERIA_STATES;
+    }, [statesResponse]);
+
+    const handleStateChange = (val: string) => {
+        const selected = stateOptions.find((opt) => opt.value === val);
+        updateField('stateId', val);
+        updateField('state', selected ? selected.label : val);
+    };
 
     return (
         <div className="space-y-6">
@@ -57,10 +92,10 @@ export default function LocationContactStep() {
                 <Select
                     id="state"
                     title="State"
-                    placeholder="Select State"
-                    options={NIGERIA_STATES}
-                    value={state.state}
-                    onChange={(val) => updateField('state', val)}
+                    placeholder={loadingCountries || loadingStates ? 'Loading states...' : 'Select State'}
+                    options={stateOptions}
+                    value={state.stateId || state.state}
+                    onChange={handleStateChange}
                 />
                 <Input
                     id="city"
@@ -86,7 +121,7 @@ export default function LocationContactStep() {
                 <button
                     type="button"
                     className="w-full flex flex-col items-center justify-center gap-2 py-8 border border-dashed border-[#E0DEF7] rounded-lg bg-[#F7F7FD] hover:bg-[#F0F4FF] transition-colors cursor-pointer group"
-                    onClick={() => {/* Map modal would open here */}}
+                    onClick={() => {/* Map modal / pin adjustment */}}
                 >
                     <FiMapPin className="h-6 w-6 text-[#94A3B8] group-hover:text-[#002E62] transition-colors" />
                     <span className="text-sm font-medium text-[#52525B] group-hover:text-[#002E62] transition-colors">
@@ -101,7 +136,7 @@ export default function LocationContactStep() {
                 <Input
                     id="phone"
                     title="Phone Number"
-                    placeholder="Enter Phone Number"
+                    placeholder="Enter Phone Number (e.g. 08031234567)"
                     type="tel"
                     value={state.phone}
                     onChange={(e) => updateField('phone', e.target.value)}
@@ -109,7 +144,7 @@ export default function LocationContactStep() {
                 <Input
                     id="email"
                     title="Email"
-                    placeholder="Enter Email"
+                    placeholder="Enter Email (e.g. info@destination.ng)"
                     type="email"
                     value={state.email}
                     onChange={(e) => updateField('email', e.target.value)}

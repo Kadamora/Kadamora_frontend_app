@@ -8,6 +8,8 @@ export interface ModalProps {
     children: ReactNode;
     maxWidth?: string;
     showCloseButton?: boolean;
+    closeOnBackdropClick?: boolean;
+    closeOnEscape?: boolean;
     className?: string;
 }
 
@@ -18,13 +20,15 @@ export default function Modal({
     children,
     maxWidth = 'max-w-[480px]',
     showCloseButton = true,
+    closeOnBackdropClick = true,
+    closeOnEscape = true,
     className = '',
 }: ModalProps) {
     useEffect(() => {
         if (!isOpen) return;
 
         const handleKeyDown = (e: KeyboardEvent) => {
-            if (e.key === 'Escape') onClose();
+            if (e.key === 'Escape' && closeOnEscape) onClose();
         };
 
         document.addEventListener('keydown', handleKeyDown);
@@ -35,7 +39,7 @@ export default function Modal({
             document.removeEventListener('keydown', handleKeyDown);
             document.body.style.overflow = prevOverflow;
         };
-    }, [isOpen, onClose]);
+    }, [isOpen, onClose, closeOnEscape]);
 
     if (!isOpen) return null;
 
@@ -48,7 +52,7 @@ export default function Modal({
             {/* Backdrop */}
             <div
                 className="fixed inset-0 bg-black/40 backdrop-blur-[2px] transition-opacity animate-[fadeIn_.2s_ease-out]"
-                onClick={onClose}
+                onClick={closeOnBackdropClick ? onClose : undefined}
                 aria-hidden="true"
             />
 
