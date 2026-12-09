@@ -7,6 +7,14 @@ import type { HTCategoryId } from '../HTListingFlowTypes';
 
 // ─── Category-specific field configs ─────────────────────────────────────────
 
+const EVENT_TYPE_OPTIONS = [
+    { label: 'Festival', value: 'festival' },
+    { label: 'Concert', value: 'concert' },
+    { label: 'Exhibition', value: 'exhibition' },
+    { label: 'Sports Event', value: 'sports_event' },
+    { label: 'Religious Festival', value: 'religious_festival' },
+];
+
 const CATEGORY_CONFIGS: Record<
     HTCategoryId,
     {
@@ -18,9 +26,10 @@ const CATEGORY_CONFIGS: Record<
 > = {
     'cities-destinations': {
         nameLabel: 'City/Destination Name',
-        namePlaceholder: 'Enter name',
+        namePlaceholder: 'Enter name (e.g. Olumo Rock)',
         showDatesAndPrice: true,
         categoryOptions: [
+            { label: 'Natural Landmark', value: 'natural_landmark' },
             { label: 'Tourist Destination', value: 'tourist_destination' },
             { label: 'Coastal City', value: 'coastal_city' },
             { label: 'Cultural Hub', value: 'cultural_hub' },
@@ -29,14 +38,14 @@ const CATEGORY_CONFIGS: Record<
     },
     'events-festivals': {
         nameLabel: 'Event/Festival Name',
-        namePlaceholder: 'Enter event name',
+        namePlaceholder: 'Enter event name (e.g. Ojude Oba Festival)',
         showDatesAndPrice: false,
         categoryOptions: [
-            { label: 'Cultural Festival', value: 'cultural_festival' },
-            { label: 'Concert', value: 'concert' },
-            { label: 'Exhibition', value: 'exhibition' },
-            { label: 'Sports Event', value: 'sports_event' },
-            { label: 'Religious Festival', value: 'religious_festival' },
+            { label: 'Culture & Heritage', value: 'culture_heritage' },
+            { label: 'Music & Entertainment', value: 'music_entertainment' },
+            { label: 'Arts & Exhibition', value: 'arts_exhibition' },
+            { label: 'Sports & Fitness', value: 'sports_fitness' },
+            { label: 'Community & Lifestyle', value: 'community_lifestyle' },
         ],
     },
     'parks-nature': {
@@ -55,6 +64,8 @@ const CATEGORY_CONFIGS: Record<
         namePlaceholder: 'Enter hotel name',
         showDatesAndPrice: false,
         categoryOptions: [
+            { label: 'Hotel', value: 'hotel' },
+            { label: 'Resort', value: 'resort' },
             { label: 'Luxury Hotel', value: 'luxury_hotel' },
             { label: 'Boutique Hotel', value: 'boutique_hotel' },
             { label: 'Beach Resort', value: 'beach_resort' },
@@ -63,9 +74,9 @@ const CATEGORY_CONFIGS: Record<
         ],
     },
     'arts-culture': {
-        nameLabel: 'City/Destination Name',
-        namePlaceholder: 'Enter name',
-        showDatesAndPrice: true,
+        nameLabel: 'Arts & Culture / Venue Name',
+        namePlaceholder: 'Enter venue or museum name (e.g. Discovery Museum)',
+        showDatesAndPrice: false,
         categoryOptions: [
             { label: 'Museum', value: 'museum' },
             { label: 'Art Gallery', value: 'art_gallery' },
@@ -74,15 +85,6 @@ const CATEGORY_CONFIGS: Record<
         ],
     },
 };
-
-const DATE_OPTIONS = [
-    { label: 'January 2025', value: '2025-01' },
-    { label: 'February 2025', value: '2025-02' },
-    { label: 'March 2025', value: '2025-03' },
-    { label: 'June 2025', value: '2025-06' },
-    { label: 'July 2025', value: '2025-07' },
-    { label: 'December 2025', value: '2025-12' },
-];
 
 // ─── Component ────────────────────────────────────────────────────────────────
 
@@ -99,6 +101,8 @@ export default function BasicInfoStep() {
         }
     };
 
+    const isEvents = categoryId === 'events-festivals';
+
     return (
         <div className="space-y-6">
             <div>
@@ -114,50 +118,91 @@ export default function BasicInfoStep() {
                 onChange={(e) => updateField('name', e.target.value)}
             />
 
-            {/* Category */}
-            <Select
-                id="listing-category"
-                title="Category"
-                placeholder="Select a category"
-                options={config.categoryOptions}
-                value={state.category}
-                onChange={(val) => updateField('category', val)}
-            />
+            {/* Event Type & Category for Events */}
+            {isEvents ? (
+                <div className="grid grid-cols-2 gap-4">
+                    <Select
+                        id="listing-event-type"
+                        title="Event Type"
+                        placeholder="Select event type"
+                        options={EVENT_TYPE_OPTIONS}
+                        value={state.eventType || 'festival'}
+                        onChange={(val) => updateField('eventType', val)}
+                    />
+                    <Select
+                        id="listing-category"
+                        title="Category"
+                        placeholder="Select a category"
+                        options={config.categoryOptions}
+                        value={state.category}
+                        onChange={(val) => updateField('category', val)}
+                    />
+                </div>
+            ) : (
+                <Select
+                    id="listing-category"
+                    title="Category"
+                    placeholder="Select a category"
+                    options={config.categoryOptions}
+                    value={state.category}
+                    onChange={(val) => updateField('category', val)}
+                />
+            )}
+
+            {/* Event specific: Expected attendees & Video tour URL */}
+            {isEvents && (
+                <div className="grid grid-cols-2 gap-4">
+                    <Input
+                        id="expected-attendees"
+                        title="Expected Attendees"
+                        placeholder="e.g. 5000"
+                        type="number"
+                        value={state.expectedAttendees || ''}
+                        onChange={(e) => updateField('expectedAttendees', e.target.value)}
+                    />
+                    <Input
+                        id="video-tour-url"
+                        title="Video Tour Link (YouTube/Vimeo)"
+                        placeholder="https://www.youtube.com/watch?v=..."
+                        type="url"
+                        value={state.videoTourUrl || ''}
+                        onChange={(e) => updateField('videoTourUrl', e.target.value)}
+                    />
+                </div>
+            )}
 
             {/* From/To Dates + Price/Expected — Cities & Destinations + Arts & Culture only */}
             {config.showDatesAndPrice && (
                 <>
                     <div className="grid grid-cols-2 gap-4">
-                        <Select
+                        <Input
                             id="from-date"
                             title="From Date"
-                            placeholder="Select Date"
-                            options={DATE_OPTIONS}
+                            type="date"
                             value={state.fromDate}
-                            onChange={(val) => updateField('fromDate', val)}
+                            onChange={(e) => updateField('fromDate', e.target.value)}
                         />
-                        <Select
+                        <Input
                             id="to-date"
                             title="To Date"
-                            placeholder="Select Date"
-                            options={DATE_OPTIONS}
+                            type="date"
                             value={state.toDate}
-                            onChange={(val) => updateField('toDate', val)}
+                            onChange={(e) => updateField('toDate', e.target.value)}
                         />
                     </div>
 
                     <div className="grid grid-cols-2 gap-4">
                         <Input
                             id="price"
-                            title="Price"
-                            placeholder="Enter Price"
+                            title="Price (₦)"
+                            placeholder="Enter Price (e.g. 5000)"
                             value={state.price}
                             onChange={(e) => updateField('price', e.target.value)}
                         />
                         <Input
                             id="expected-number"
-                            title="Expected Number"
-                            placeholder="Enter Number"
+                            title="Expected Number of Visitors"
+                            placeholder="Enter Number (e.g. 200)"
                             type="number"
                             value={state.expectedNumber}
                             onChange={(e) => updateField('expectedNumber', e.target.value)}
@@ -191,7 +236,7 @@ export default function BasicInfoStep() {
                                 <button
                                     type="button"
                                     onClick={() => removeTag(tag)}
-                                    className="hover:text-[#002E62] transition-colors"
+                                    className="hover:text-[#002E62] transition-colors cursor-pointer"
                                     aria-label={`Remove tag ${tag}`}
                                 >
                                     ×
@@ -203,7 +248,7 @@ export default function BasicInfoStep() {
                 <div className="flex gap-2">
                     <input
                         type="text"
-                        placeholder="Enter tag"
+                        placeholder="Enter tag (e.g. history, hiking)"
                         value={tagInput}
                         onChange={(e) => setTagInput(e.target.value)}
                         onKeyDown={(e) => e.key === 'Enter' && (e.preventDefault(), handleSaveTag())}
@@ -224,8 +269,7 @@ export default function BasicInfoStep() {
                 <div>
                     <p className="text-[15px] font-semibold text-[#002E62]">Post On Timeline</p>
                     <p className="text-xs text-[#71717A] mt-0.5 max-w-sm">
-                        Lorem ipsum dolor sit amet consectetur. Pellentesque pellentesque nunc ut ante id ac vel.
-                        Sagittis diam penatibus magna scelerisque amet.
+                        Automatically share this listing with your followers and community on the timeline.
                     </p>
                 </div>
                 <button

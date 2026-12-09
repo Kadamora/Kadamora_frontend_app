@@ -1,57 +1,79 @@
 export interface ServiceItem {
-    id: number;
+    id: number | string;
     title: string;
+    category?: string;
     description: string;
     icon: string;
     active: boolean;
     url?: string;
+    badge?: string;
+    ctaText?: string;
 }
 
 export const services: ServiceItem[] = [
     {
-        id: 1,
+        id: 'real-estate',
         title: 'Property listing, management and investment',
+        category: 'Real Estate',
         description: 'Professionals listing properties on behalf of others or managing sales/rentals.',
         icon: '/assets/icons/property_listing.svg',
         active: true,
         url: '/dashboard/property-listing',
+        badge: 'Available',
+        ctaText: 'Open Real Estate',
     },
-//     {
-//         id: 2,
-//         title: 'Facility Management',
-//         description: 'Individuals or firms interested in purchasing or investing in properties.',
-//         icon: '/assets/icons/facility_management.svg',
-//         active: false,
-//     },
-//     {
-//         id: 3,
-//         title: 'Professional Services Marketplace',
-//         description:
-//             'Individuals or businesses actively searching for residential or commercial properties to rent or lease.',
-//         icon: '/assets/icons/professional_service.svg',
-//         active: false,
-//     },
-//     {
-//         id: 4,
-//         title: 'Construction Supplies & Equipment Hubs',
-//         description:
-//             'Vendors offering services like facility management, procurement, cleaning, security, repairs, etc.',
-//         icon: '/assets/icons/construction_supplies.svg',
-//         active: false,
-//     },
-//     {
-//         id: 5,
-//         title: 'Project Constructions Management',
-//         description: 'Firms involved in construction, project management, or estate development.',
-//         icon: '/assets/icons/project_constructions.svg',
-//         active: false,
-//     },
-//     {
-//         id: 6,
-//         title: 'Hospitality and Tour',
-//         description:
-//             'Vendors offering services like facility management, procurement, cleaning, security, repairs, etc.',
-//         icon: '/assets/icons/hospitality.svg',
-//         active: false,
-//     },
+    {
+        id: 'facility-management',
+        title: 'Facility Management',
+        category: 'Operations',
+        description: 'Individuals or firms interested in purchasing or investing in properties.',
+        icon: '/assets/icons/facility_management.svg',
+        active: true,
+        url: '/facility-management',
+        badge: 'Available',
+        ctaText: 'Open Facility Management',
+    },
+    /* Upcoming services — uncomment when ready to launch
+    {
+        id: 'project-constructions',
+        title: 'Project Constructions Management',
+        category: 'Development',
+        description: 'Firms involved in construction, project management, or estate development.',
+        icon: '/assets/icons/project_constructions.svg',
+        active: false,
+        badge: 'Coming Soon',
+        ctaText: 'Coming Soon',
+    },
+    {
+        id: 'services-marketplace',
+        title: 'Professional Services Marketplace',
+        category: 'Services',
+        description: 'Individuals or businesses actively searching for residential or commercial properties',
+        icon: '/assets/icons/professional_service.svg',
+        active: false,
+        badge: 'Coming Soon',
+        ctaText: 'Coming Soon',
+    },
+    {
+        id: 'construction-supplies',
+        title: 'Construction Supplies & Equipment Hubs',
+        category: 'Procurement',
+        description: 'Vendors offering services like facility management, procurement, cleaning, security, repairs, etc.',
+        icon: '/assets/icons/construction_supplies.svg',
+        active: false,
+        badge: 'Coming Soon',
+        ctaText: 'Coming Soon',
+    },
+    */
+    {
+        id: 'hospitality-tours',
+        title: 'Hospitality and Tour',
+        category: 'Travel & Stays',
+        description: 'Vendors offering services like facility management, procurement, cleaning, security, repairs, etc.',
+        icon: '/assets/icons/hospitality.svg',
+        active: true,
+        url: '/hospitality-tours',
+        badge: 'Available',
+        ctaText: 'Open Hospitality',
+    },
 ];

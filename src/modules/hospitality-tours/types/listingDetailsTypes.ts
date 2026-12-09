@@ -74,6 +74,10 @@ export interface ListingDetailData {
         mapImageUrl?: string;
     };
 
+    // Features & Amenities
+    featuresTitle?: string;
+    features?: string[];
+
     // Schedule section content
     scheduleTitle?: string; // e.g. "Event Schedule"
     scheduleItems?: ScheduleItemData[];

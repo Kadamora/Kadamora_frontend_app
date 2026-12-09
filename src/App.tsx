@@ -10,12 +10,16 @@ import { useGetAccountQuery } from '@shared/api/auth.api';
 import { useAppSelector } from '@store/hooks';
 
 export default function App() {
-    const [isAppLoading, setIsAppLoading] = useState(true);
-    const [isFirstLoad, setIsFirstLoad] = useState(true);
+    // Synchronously read sessionStorage during initial render to avoid setState inside useEffect
+    const [showPreloader, setShowPreloader] = useState<boolean>(() => {
+        try {
+            return !sessionStorage.getItem('app-loaded');
+        } catch {
+            return false;
+        }
+    });
 
-    const isAuthenticated = useAppSelector(
-        (state) => state.auth.isAuthenticated
-    );
+    const isAuthenticated = useAppSelector((state) => state.auth.isAuthenticated);
 
     /**
      * Fetch account ONLY if user is authenticated
@@ -26,27 +30,25 @@ export default function App() {
     });
 
     /**
-     * Handle first app load + preloader
+     * Mark the session as loaded in sessionStorage on first visit
      */
     useEffect(() => {
-        const hasLoaded = sessionStorage.getItem('app-loaded');
-
-        if (hasLoaded) {
-            setIsFirstLoad(false);
-            setIsAppLoading(false);
-        } else {
+        if (!showPreloader) return;
+        try {
             sessionStorage.setItem('app-loaded', 'true');
+        } catch {
+            // Ignore storage errors (e.g. restricted browsing mode)
         }
-    }, []);
+    }, [showPreloader]);
 
     const handleLoadingComplete = () => {
-        setIsAppLoading(false);
+        setShowPreloader(false);
     };
 
     /**
      * Show preloader ONLY on first visit
      */
-    if (isAppLoading && isFirstLoad) {
+    if (showPreloader) {
         return (
             <Preloader
                 onLoadingComplete={handleLoadingComplete}

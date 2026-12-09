@@ -1,16 +1,113 @@
 import { useNavigate } from 'react-router';
-import { FiMoreHorizontal, FiMapPin, FiCalendar } from 'react-icons/fi';
+import { FiMoreHorizontal, FiMapPin, FiCalendar, FiClock } from 'react-icons/fi';
 import { FaStar } from 'react-icons/fa';
 import type { ListingItem } from '@modules/hospitality-tours/data/categoryData';
+import type { DestinationListItem } from '../types/destinations.types';
+import type { EventListItem } from '../types/events.types';
+import type { ParkListItem } from '../types/parks.types';
+import type { HotelListItem } from '../types/hotels.types';
+import type { ArtListItem } from '../types/arts.types';
+
+export type CardItem =
+    | ListingItem
+    | DestinationListItem
+    | EventListItem
+    | ParkListItem
+    | HotelListItem
+    | ArtListItem;
 
 interface HTItemCardProps {
-    item: ListingItem;
+    item: CardItem;
     categoryId?: string;
     onClick?: () => void;
 }
 
+function isLiveItem(
+    item: CardItem
+): item is DestinationListItem | EventListItem | ParkListItem | HotelListItem | ArtListItem {
+    return 'name' in item;
+}
+
+function formatDateRange(fromDate?: string | null, toDate?: string | null, fallback?: string): string {
+    if (fromDate && toDate) {
+        try {
+            const f = new Date(fromDate);
+            const t = new Date(toDate);
+            const fMonth = f.toLocaleString('default', { month: 'short' });
+            const tMonth = t.toLocaleString('default', { month: 'short' });
+            return `${f.getDate()} ${fMonth} - ${t.getDate()} ${tMonth}, ${t.getFullYear()}`;
+        } catch {
+            return `${fromDate} - ${toDate}`;
+        }
+    }
+    if (fromDate) {
+        try {
+            const f = new Date(fromDate);
+            return `${f.getDate()} ${f.toLocaleString('default', { month: 'short' })}, ${f.getFullYear()}`;
+        } catch {
+            return fromDate;
+        }
+    }
+    if (fallback) {
+        try {
+            const d = new Date(fallback);
+            return `${d.getDate()} ${d.toLocaleString('default', { month: 'short' })}, ${d.getFullYear()}`;
+        } catch {
+            return fallback;
+        }
+    }
+    return '';
+}
+
+function formatPrice(val?: string | number | null): string {
+    if (val === undefined || val === null || val === '') return 'Free';
+    const num = typeof val === 'number' ? val : Number(val);
+    if (isNaN(num) || num === 0) return 'Free';
+    return `₦${num.toLocaleString()}`;
+}
+
 export default function HTItemCard({ item, categoryId, onClick }: HTItemCardProps) {
     const navigate = useNavigate();
+
+    const isLive = isLiveItem(item);
+
+    const title = isLive ? item.name : item.title;
+    const image = isLive ? (item.coverPhotoUrl || '/assets/images/ht_hero_slide_1.png') : item.image;
+    const location = isLive
+        ? [item.city, item.state?.name].filter(Boolean).join(', ') || 'Nigeria'
+        : item.location;
+    const description = item.description || '';
+
+    // Handle dates or venue opening hours
+    const hasDates = isLive && Boolean((item as EventListItem).startDate || (item as DestinationListItem).fromDate);
+    const startDateVal = hasDates ? ((item as EventListItem).startDate || (item as DestinationListItem).fromDate) : null;
+    const endDateVal = hasDates ? ((item as EventListItem).endDate || (item as DestinationListItem).toDate) : null;
+    const hasOpeningHours = isLive && Boolean((item as ArtListItem).openingTime && (item as ArtListItem).closingTime);
+    const openingHoursLabel = hasOpeningHours
+        ? `${(item as ArtListItem).openingTime} - ${(item as ArtListItem).closingTime}`
+        : '';
+
+    const dateLabel = isLive
+        ? (hasDates ? formatDateRange(startDateVal, endDateVal) : openingHoursLabel)
+        : item.date;
+
+    const ratingValue = isLive ? (item.rating?.average ?? 0) : item.rating;
+    const reviewCount = isLive ? (item.rating?.count ?? 0) : item.reviewCount;
+
+    // Handle price: lowestPricePerNight for hotels, lowestTicketPrice for events, parks & arts, price for destinations
+    const isHotel = isLive && 'lowestPricePerNight' in item;
+    const priceRaw = isLive
+        ? (isHotel
+              ? (item as HotelListItem).lowestPricePerNight
+              : ((item as EventListItem | ParkListItem | ArtListItem).lowestTicketPrice ??
+                 (item as DestinationListItem).price))
+        : item.price;
+    const priceLabel = isLive
+        ? (isHotel
+              ? (priceRaw ? `${formatPrice(priceRaw)}/night` : 'Contact for rates')
+              : formatPrice(priceRaw))
+        : item.price;
+    const targetId = item.id;
 
     const handleClick = () => {
         if (onClick) {
@@ -18,7 +115,6 @@ export default function HTItemCard({ item, categoryId, onClick }: HTItemCardProp
             return;
         }
         const targetCategory = categoryId || 'cities-destinations';
-        const targetId = item.id || 'idanre-hill';
         navigate(`/hospitality-tours/dashboard/my-listings/${targetCategory}/${targetId}`);
     };
 
@@ -30,12 +126,18 @@ export default function HTItemCard({ item, categoryId, onClick }: HTItemCardProp
             {/* Top Cover Image */}
             <div className="relative h-48 sm:h-52 w-full overflow-hidden bg-slate-100">
                 <img
-                    src={item.image}
-                    alt={item.title}
+                    src={image}
+                    alt={title}
+                    onError={(e) => {
+                        (e.currentTarget as HTMLImageElement).src = '/assets/images/ht_hero_slide_1.png';
+                    }}
                     className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
                 />
                 <button
                     type="button"
+                    onClick={(e) => {
+                        e.stopPropagation();
+                    }}
                     className="absolute top-3 right-3 h-8 w-8 rounded-full bg-[#FFFFFF80] backdrop-blur-xs flex items-center justify-center text-white hover:bg-[#FFFFFF40] transition-colors cursor-pointer"
                     aria-label="Options"
                 >
@@ -46,31 +148,39 @@ export default function HTItemCard({ item, categoryId, onClick }: HTItemCardProp
             {/* Card Body */}
             <div className="p-5 flex-1 flex flex-col justify-between">
                 <div>
-                    <h3 className="text-base font-semibold text-[#101828]">
-                        {item.title}
+                    <h3 className="text-base font-semibold text-[#101828] line-clamp-1">
+                        {title}
                     </h3>
-                    <div className="flex items-center gap-1.5 text-xs  mt-1">
+                    <div className="flex items-center gap-1.5 text-xs mt-1">
                         <FiMapPin className="h-3.5 w-3.5 flex-shrink-0 text-[#6A7282]" />
-                        <span className="truncate text-[#6A7282]">{item.location}</span>
+                        <span className="truncate text-[#6A7282]">{location}</span>
                     </div>
                     <p className="text-xs text-[#666666] line-clamp-2 mt-2 leading-relaxed">
-                        {item.description}
+                        {description}
                     </p>
-                    <div className="flex items-center gap-1.5 text-xs mt-3">
-                        <FiCalendar className="h-3.5 w-3.5 flex-shrink-0 text-[#4A5565]" />
-                        <span className="text-[#4A5565]">{item.date}</span>
-                    </div>
+                    {dateLabel && (
+                        <div className="flex items-center gap-1.5 text-xs mt-3">
+                            {hasOpeningHours && !hasDates ? (
+                                <FiClock className="h-3.5 w-3.5 flex-shrink-0 text-[#4A5565]" />
+                            ) : (
+                                <FiCalendar className="h-3.5 w-3.5 flex-shrink-0 text-[#4A5565]" />
+                            )}
+                            <span className="text-[#4A5565]">{dateLabel}</span>
+                        </div>
+                    )}
                 </div>
 
                 {/* Card Footer */}
-                <div className="flex items-center justify-between pt-3 mt-4">
+                <div className="flex items-center justify-between pt-3 mt-4 border-t border-slate-100">
                     <div className="flex items-center gap-1 text-xs">
                         <FaStar className="h-3.5 w-3.5 text-amber-400" />
-                        <span className="text-[#101828]">{item.rating}</span>
-                        <span className="text-[#6A7282]">({item.reviewCount})</span>
+                        <span className="text-[#101828] font-medium">
+                            {typeof ratingValue === 'number' ? ratingValue.toFixed(1) : ratingValue}
+                        </span>
+                        <span className="text-[#6A7282]">({reviewCount})</span>
                     </div>
-                    <span className="text-xs font-medium text-[#00A63E]">
-                        {item.price}
+                    <span className="text-xs font-semibold text-[#00A63E]">
+                        {priceLabel}
                     </span>
                 </div>
             </div>

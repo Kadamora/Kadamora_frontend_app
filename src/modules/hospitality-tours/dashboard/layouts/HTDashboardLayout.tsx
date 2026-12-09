@@ -6,7 +6,7 @@ import { type UserMenuItem } from '@shared/components/Dashboard/UserMenuDropdown
 import NotificationPanel, { type NotificationItem } from '@shared/components/NotificationPanel/NotificationPanel';
 import SignOutModal from '@shared/components/Modal/SignOutModal';
 import { BreadcrumbProvider } from '@shared/context/BreadcrumbContext';
-import { useAppDispatch, useAppSelector } from '@store/hooks';
+import { useAppDispatch } from '@store/hooks';
 import { logout } from '@store/auth/auth.slice';
 import {
     useGetNotificationsQuery,
@@ -16,8 +16,21 @@ import {
 } from '@shared/api/notification.api';
 import { useNotificationSocket } from '@shared/hooks/useNotificationSocket';
 import type { Notification } from '@shared/api/notification.api';
+import { useHospitalityBusinessRole } from '@modules/hospitality-tours/hooks/useHospitalityBusinessRole';
+import { useGetMyBusinessQuery } from '@modules/hospitality-tours/api/business.api';
+import HTBusinessOnboardingModal from '@modules/hospitality-tours/components/onboarding/HTBusinessOnboardingModal';
 
 const htUserMenuItems: UserMenuItem[] = [
+    {
+        label: 'All Services',
+        icon: <img src="/assets/icons/services.svg" alt="All Services" className="h-5 w-5" />,
+        path: '/dashboard',
+    },
+    {
+        label: 'Real Estate Portal',
+        icon: <img src="/assets/icons/property_listing.svg" alt="Real Estate" className="h-5 w-5" />,
+        path: '/dashboard/property-listing',
+    },
     {
         label: 'Profile',
         icon: <img src="/assets/icons/circle-user-round.svg" alt="Profile" className="h-5 w-5" />,
@@ -45,7 +58,17 @@ export default function HTDashboardLayout() {
     const navigate = useNavigate();
     const location = useLocation();
     const dispatch = useAppDispatch();
-    const account = useAppSelector((s) => s.auth.user);
+
+    const {
+        user: account,
+        isAuthenticated,
+        hasBusinessOwnerRole,
+        requiresBusinessOnboarding,
+    } = useHospitalityBusinessRole();
+
+    const { data: myBusinessResponse } = useGetMyBusinessQuery(undefined, {
+        skip: !isAuthenticated || !hasBusinessOwnerRole,
+    });
 
     const [notifOpen, setNotifOpen] = useState(false);
     const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
@@ -70,7 +93,11 @@ export default function HTDashboardLayout() {
         return fullName || 'Charles John';
     }, [account]);
 
-    const derivedSubtitle = (account as any)?.companyName || account?.email || 'Events TV';
+    const derivedSubtitle =
+        myBusinessResponse?.data?.businessName ||
+        (account as { companyName?: string } | null)?.companyName ||
+        account?.email ||
+        'Events TV';
 
     const derivedInitials = useMemo(() => {
         if (account) {
@@ -175,6 +202,10 @@ export default function HTDashboardLayout() {
         navigate('/hospitality-tours/auth/login', { replace: true });
     }, [dispatch, navigate]);
 
+    const handleCancelBusinessOnboarding = useCallback(() => {
+        navigate('/hospitality-tours', { replace: true });
+    }, [navigate]);
+
     return (
         <BreadcrumbProvider>
             <div className="min-h-screen bg-gradient-to-b from-[#f2fcf7] via-[#fcfcfc] to-white text-[#101828] flex">
@@ -190,8 +221,8 @@ export default function HTDashboardLayout() {
                             className="fixed inset-0 bg-black/40 backdrop-blur-xs"
                             onClick={() => setMobileSidebarOpen(false)}
                         />
-                        <div className="relative z-10 w-64 bg-white h-full ">
-                            <HTSidebar />
+                        <div className="relative z-10 w-64 bg-white h-full shadow-xl">
+                            <HTSidebar onNavigate={() => setMobileSidebarOpen(false)} />
                         </div>
                     </div>
                 )}
@@ -229,6 +260,13 @@ export default function HTDashboardLayout() {
                     isOpen={signOutModalOpen}
                     onClose={() => setSignOutModalOpen(false)}
                     onConfirm={handleSignOutConfirm}
+                />
+
+                {/* Business Owner Onboarding Modal (required when user lacks business_owner role) */}
+                <HTBusinessOnboardingModal
+                    isOpen={requiresBusinessOnboarding}
+                    user={account}
+                    onCancel={handleCancelBusinessOnboarding}
                 />
             </div>
         </BreadcrumbProvider>

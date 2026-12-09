@@ -1,18 +1,26 @@
 import { useState, useMemo } from 'react';
-import WelcomeBanner from '@modules/hospitality-tours/components/WelcomeBanner';
-import StatCard from '@modules/hospitality-tours/components/StatCard';
-import TableToolbar from '@modules/hospitality-tours/components/TableToolbar';
+import WelcomeBanner from '@shared/components/Dashboard/WelcomeBanner';
+import StatCard from '@shared/components/Cards/StatCard';
+import TableToolbar from '@shared/components/Table/TableToolbar';
 import Table, { type Column } from '@shared/components/Table/Table';
 import StatusBadge from '@shared/components/Tag/StatusBadge';
-import { bookings as mockBookings, currentUser } from '@modules/hospitality-tours/data/mock';
+import { BOOKING_FILTER_OPTIONS } from '@modules/hospitality-tours/data/filterOptions';
+import HTEmptyState from '@modules/hospitality-tours/components/HTEmptyState';
 import type { Booking } from '@modules/hospitality-tours/types';
+import { useAppSelector } from '@store/hooks';
 
 export default function HTDashboardHome() {
+    const account = useAppSelector((s) => s.auth.user);
+    const firstName = account?.firstName?.trim() || 'there';
+
     const [search, setSearch] = useState('');
     const [filterStatus, setFilterStatus] = useState('all');
 
+    // Placeholder empty array until live dashboard bookings endpoint is connected
+    const bookings = useMemo<Booking[]>(() => [], []);
+
     const filteredBookings = useMemo(() => {
-        return mockBookings.filter((b) => {
+        return bookings.filter((b) => {
             const matchesSearch =
                 b.id.toLowerCase().includes(search.toLowerCase()) ||
                 b.guest.toLowerCase().includes(search.toLowerCase()) ||
@@ -21,13 +29,15 @@ export default function HTDashboardHome() {
                 filterStatus === 'all' || b.status.toLowerCase() === filterStatus.toLowerCase();
             return matchesSearch && matchesFilter;
         });
-    }, [search, filterStatus]);
+    }, [bookings, search, filterStatus]);
+
+    const hasActiveFilter = Boolean(search.trim() || filterStatus !== 'all');
 
     const columns: Column<Booking>[] = [
         {
             key: 'id',
             label: 'BOOKING ID',
-            cellClassName: 'px-6 py-4  text-xs sm:text-sm',
+            cellClassName: 'px-6 py-4 text-xs sm:text-sm',
         },
         {
             key: 'guest',
@@ -53,7 +63,7 @@ export default function HTDashboardHome() {
         {
             key: 'amount',
             label: 'AMOUNT',
-            cellClassName: 'px-6 py-4  text-xs sm:text-sm',
+            cellClassName: 'px-6 py-4 text-xs sm:text-sm',
             render: (val) => `₦${Number(val).toLocaleString()}`,
         },
         {
@@ -65,11 +75,15 @@ export default function HTDashboardHome() {
     ];
 
     return (
-        <div className="space-y-8 max-w-7xl mx-auto pb-12">
+        <div className="space-y-8 max-w-7xl mx-auto pb-12 animate-fade-in">
             {/* Greeting Header */}
             <WelcomeBanner
-                title={`Welcome, ${currentUser.name.split(' ')[0]}!`}
-                subtitle="Here's what's happening with your business today"
+                title={`Welcome, ${firstName}!`}
+                subtitle={
+                    bookings.length === 0
+                        ? 'Welcome to Kadamora. Create your first listing to start receiving bookings.'
+                        : "Here's what's happening with your business today"
+                }
             />
 
             {/* Metrics Overview Grid */}
@@ -78,7 +92,7 @@ export default function HTDashboardHome() {
                 <div className="lg:col-span-5">
                     <StatCard
                         title="Total Revenue"
-                        value="NGN 98,370.80"
+                        value="NGN 0.00"
                         accent="blue"
                         iconSrc="/assets/icons/dashboard1.svg"
                         isPrimary
@@ -91,28 +105,28 @@ export default function HTDashboardHome() {
                 <div className="lg:col-span-7 grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <StatCard
                         title="Total Bookings"
-                        value="435"
+                        value="0"
                         accent="green"
                         iconSrc="/assets/icons/dashboard2.svg"
                         onActionClick={() => {}}
                     />
                     <StatCard
                         title="Total Visitors"
-                        value="800"
+                        value="0"
                         accent="sky"
                         iconSrc="/assets/icons/dashboard3.svg"
                         onActionClick={() => {}}
                     />
                     <StatCard
                         title="Businesses Listed"
-                        value="4"
+                        value="0"
                         accent="pink"
                         iconSrc="/assets/icons/dashboard4.svg"
                         onActionClick={() => {}}
                     />
                     <StatCard
                         title="Average Ratings"
-                        value="4.8"
+                        value="0.0"
                         accent="amber"
                         iconSrc="/assets/icons/dashboard5.svg"
                         onActionClick={() => {}}
@@ -120,26 +134,53 @@ export default function HTDashboardHome() {
                 </div>
             </div>
 
-            {/* Recent Bookings Reusable Table Section */}
+            {/* Recent Bookings Section */}
             <div className="bg-white border border-[#BED3EB] rounded-xl overflow-hidden">
                 <TableToolbar
                     title="RECENT BOOKINGS"
                     searchValue={search}
                     onSearchChange={setSearch}
-                    searchPlaceholder="Search "
+                    searchPlaceholder="Search"
+                    filterOptions={BOOKING_FILTER_OPTIONS}
                     selectedFilter={filterStatus}
                     onFilterChange={setFilterStatus}
                 />
-                <div className="p-2 sm:p-4">
-                    <Table
-                        columns={columns}
-                        data={filteredBookings}
-                        showPagination={false}
-                        start={1}
-                        end={filteredBookings.length}
-                        total={mockBookings.length}
+
+                {filteredBookings.length === 0 ? (
+                    <HTEmptyState
+                        title={hasActiveFilter ? 'No matching bookings' : 'No bookings yet'}
+                        description={
+                            hasActiveFilter
+                                ? 'Try adjusting your search query or booking status filter.'
+                                : 'Once visitors start booking your listings, their bookings will show up here.'
+                        }
+                        action={
+                            hasActiveFilter ? (
+                                <button
+                                    type="button"
+                                    onClick={() => {
+                                        setSearch('');
+                                        setFilterStatus('all');
+                                    }}
+                                    className="px-5 py-2.5 rounded-xl border border-slate-200 bg-white text-xs sm:text-sm font-semibold text-[#002E62] hover:bg-slate-50 transition-colors cursor-pointer"
+                                >
+                                    Reset Filters
+                                </button>
+                            ) : undefined
+                        }
                     />
-                </div>
+                ) : (
+                    <div key={filterStatus} className="p-2 sm:p-4 animate-fade-in">
+                        <Table
+                            columns={columns}
+                            data={filteredBookings}
+                            showPagination={false}
+                            start={1}
+                            end={filteredBookings.length}
+                            total={bookings.length}
+                        />
+                    </div>
+                )}
             </div>
         </div>
     );

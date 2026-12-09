@@ -1,13 +1,16 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
 import logo from '/assets/images/logo.png';
+import { useRequestPasswordResetMutation } from '@shared/api/auth.api';
+import { showSuccessToast, showErrorToast } from '@shared/components/Toast/Toast';
 
 
 export default function AdminForgotPasswordVerify() {
     const navigate = useNavigate();
-    const [code, setCode] = useState<string[]>(['', '', '', '']);
+    const [code, setCode] = useState<string[]>(['', '', '', '', '', '']);
     const [seconds, setSeconds] = useState(60);
     const inputs = useRef<Array<HTMLInputElement | null>>([]);
+    const [triggerPasswordReset] = useRequestPasswordResetMutation();
 
     useEffect(() => {
         if (seconds <= 0) return;
@@ -16,11 +19,11 @@ export default function AdminForgotPasswordVerify() {
     }, [seconds]);
 
     const onChange = (idx: number, value: string) => {
-        const digit = value.replace(/\D/g, '').slice(0, 1);
+        const char = value.replace(/[^a-zA-Z0-9]/g, '').slice(-1).toUpperCase();
         const next = [...code];
-        next[idx] = digit;
+        next[idx] = char;
         setCode(next);
-        if (digit && idx < inputs.current.length - 1) {
+        if (char && idx < inputs.current.length - 1) {
             inputs.current[idx + 1]?.focus();
         }
     };
@@ -31,18 +34,51 @@ export default function AdminForgotPasswordVerify() {
         }
     };
 
+    const onPaste = (e: React.ClipboardEvent<HTMLInputElement>) => {
+        e.preventDefault();
+        const pasted = e.clipboardData
+            .getData('text')
+            .replace(/[^a-zA-Z0-9]/g, '')
+            .trim()
+            .slice(0, code.length)
+            .toUpperCase();
+        if (!pasted) return;
+
+        const next = [...code];
+        for (let i = 0; i < code.length; i++) {
+            if (i < pasted.length) {
+                next[i] = pasted[i];
+            }
+        }
+        setCode(next);
+
+        const focusIndex = Math.min(pasted.length - 1, code.length - 1);
+        inputs.current[focusIndex]?.focus();
+    };
+
     const canContinue = code.every((c) => c.length === 1);
 
-    const handleResend = () => {
-        setCode(['', '', '', '']);
-        setSeconds(60);
-        inputs.current[0]?.focus();
+    const handleResend = async () => {
+        const email = sessionStorage.getItem('resetEmail') || '';
+        if (!email) {
+            showErrorToast('Error', 'No email found in session. Please restart password reset.');
+            return;
+        }
+        try {
+            const res = await triggerPasswordReset({ email }).unwrap();
+            setCode(['', '', '', '', '', '']);
+            setSeconds(60);
+            inputs.current[0]?.focus();
+            showSuccessToast('Code Resent', res.message || 'A new verification code has been sent to your email.');
+        } catch (err: any) {
+            showErrorToast('Resend Failed', err?.data?.message || err?.message || 'Failed to resend code.');
+        }
     };
 
     const handleSubmit = (e: React.FormEvent) => {
         e.preventDefault();
-        // TODO: verify and navigate to reset page
-        navigate('/admin/auth/forgot-password/reset');
+        const pinCode = code.join('');
+        navigate(`/admin/auth/reset-password/${pinCode}`);
     };
 
     const mm = String(Math.floor(seconds / 60)).padStart(2, '0');
@@ -60,7 +96,7 @@ export default function AdminForgotPasswordVerify() {
             <div className='w-full max-w-lg bg-white rounded-2xl shadow-xl px-10 py-16'>
             <h1 className="text-3xl font-semibold text-secondary">Forget Password</h1>
             <p className="text-gray-600 mt-2">
-                Enter the four digit pin we sent to your email to proceed with setting a new password.
+                Enter the six digit pin we sent to your email to proceed with setting a new password.
             </p>
 
             <form onSubmit={handleSubmit} className="mt-8 space-y-5">
@@ -71,14 +107,15 @@ export default function AdminForgotPasswordVerify() {
                             ref={(el) => {
                                 inputs.current[idx] = el;
                             }}
+                            type="text"
+                            autoCapitalize="characters"
                             value={c}
                             onChange={(e) => onChange(idx, e.target.value)}
                             onKeyDown={(e) => onKeyDown(idx, e)}
-                            inputMode="numeric"
-                            pattern="[0-9]*"
+                            onPaste={onPaste}
                             maxLength={1}
-                            aria-label={`OTP digit ${idx + 1}`}
-                            className="w-12 h-12 text-center rounded-lg bg-[#F5F7FB] border border-[#E6EAF2] focus:ring-2 focus:ring-primary focus:border-transparent outline-none text-base"
+                            aria-label={`OTP character ${idx + 1}`}
+                            className="w-12 h-12 text-center font-bold rounded-lg bg-[#F5F7FB] border border-[#E6EAF2] focus:ring-2 focus:ring-primary focus:border-transparent outline-none text-base uppercase"
                         />
                     ))}
                 </div>

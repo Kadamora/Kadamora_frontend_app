@@ -28,8 +28,14 @@ const DEFAULT_AMENITIES: Record<string, string[]> = {
     ],
 };
 
+const TIME_OPTIONS_HOURS = Array.from({ length: 24 }, (_, i) => {
+    const hour = i.toString().padStart(2, '0');
+    const display = i === 0 ? '12:00 AM' : i < 12 ? `${i}:00 AM` : i === 12 ? '12:00 PM' : `${i - 12}:00 PM`;
+    return { label: display, value: `${hour}:00` };
+});
+
 export default function FeaturesAmenitiesStep() {
-    const { categoryId, state, toggleAmenity, addCustomAmenity } = useHTListingForm();
+    const { categoryId, state, updateField, toggleAmenity, addCustomAmenity } = useHTListingForm();
 
     const [showCustomInput, setShowCustomInput] = useState(false);
     const [customInput, setCustomInput] = useState('');
@@ -133,6 +139,50 @@ export default function FeaturesAmenitiesStep() {
                                 {amenity}
                             </span>
                         ))}
+                    </div>
+                </div>
+            )}
+
+            {/* Daily Opening Hours (Optional for Arts & Culture) */}
+            {categoryId === 'arts-culture' && (
+                <div className="pt-4 border-t border-[#E2E8F0] space-y-3">
+                    <div>
+                        <h3 className="text-sm font-semibold text-[#002E62]">Daily Opening Hours (Optional)</h3>
+                        <p className="text-xs text-[#71717A] mt-0.5">
+                            Specify venue opening and closing times. Send both or neither.
+                        </p>
+                    </div>
+                    <div className="grid grid-cols-2 gap-4">
+                        <div>
+                            <label className="block text-xs font-medium text-[#374151] mb-1">Opening Time</label>
+                            <select
+                                value={state.openingTime || ''}
+                                onChange={(e) => updateField('openingTime', e.target.value)}
+                                className="w-full py-2.5 px-3 border border-[#E0DEF7] rounded-lg focus:ring-2 focus:ring-[#002E62]/70 focus:border-transparent outline-none bg-[#F7F7FD] focus:bg-white text-sm text-[#52525B] cursor-pointer"
+                            >
+                                <option value="">Select opening time</option>
+                                {TIME_OPTIONS_HOURS.map((t) => (
+                                    <option key={t.value} value={t.value}>
+                                        {t.label}
+                                    </option>
+                                ))}
+                            </select>
+                        </div>
+                        <div>
+                            <label className="block text-xs font-medium text-[#374151] mb-1">Closing Time</label>
+                            <select
+                                value={state.closingTime || ''}
+                                onChange={(e) => updateField('closingTime', e.target.value)}
+                                className="w-full py-2.5 px-3 border border-[#E0DEF7] rounded-lg focus:ring-2 focus:ring-[#002E62]/70 focus:border-transparent outline-none bg-[#F7F7FD] focus:bg-white text-sm text-[#52525B] cursor-pointer"
+                            >
+                                <option value="">Select closing time</option>
+                                {TIME_OPTIONS_HOURS.map((t) => (
+                                    <option key={t.value} value={t.value}>
+                                        {t.label}
+                                    </option>
+                                ))}
+                            </select>
+                        </div>
                     </div>
                 </div>
             )}

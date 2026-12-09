@@ -12,16 +12,16 @@ export const currentUser: CurrentUser = {
 };
 
 export const bookings: Booking[] = [
-  { id: "TXN-00123-4567", guest: "Alice Johnson", event: "Ojude Oba Festival", date: "2025-02-14", tickets: 3, amount: 15000, status: "Confirmed" },
-  { id: "TXN-00124-4568", guest: "Michael Smith", event: "Lagos City Tour", date: "2025-03-21", tickets: 1, amount: 25500, status: "Pending" },
-  { id: "TXN-00125-4569", guest: "Emily Davis", event: "Detty December", date: "2025-04-10", tickets: 10, amount: 30200, status: "Cancelled" },
-  { id: "TXN-00126-4570", guest: "David Brown", event: "Lekki Arts Market", date: "2025-05-05", tickets: 9, amount: 45700, status: "Confirmed" },
-  { id: "TXN-00127-4571", guest: "Sophia Wilson", event: "Beach Resort", date: "2025-06-15", tickets: 1, amount: 60900, status: "Confirmed" },
-  { id: "TXN-00128-4572", guest: "James Taylor", event: "Ojude Oba Festival", date: "2025-07-30", tickets: 2, amount: 75300, status: "Cancelled" },
-  { id: "TXN-00129-4573", guest: "Olivia Martinez", event: "Ojude Oba Festival", date: "2025-08-25", tickets: 8, amount: 85600, status: "Confirmed" },
-  { id: "TXN-00130-4574", guest: "Liam Anderson", event: "Lekki Arts Market", date: "2025-09-17", tickets: 15, amount: 90100, status: "Cancelled" },
-  { id: "TXN-00131-4575", guest: "Emma Thomas", event: "Beach Resort", date: "2025-10-12", tickets: 20, amount: 100000, status: "Pending" },
-  { id: "TXN-00132-4576", guest: "Noah Jackson", event: "Lagos City Tour", date: "2025-11-29", tickets: 16, amount: 120500, status: "Pending" },
+  { id: "TXN-00123-4567", guest: "Alice Johnson", email: "alice.johnson@example.com", event: "Ojude Oba Festival", date: "2025-02-14", tickets: 3, ticketTier: "General Admission", amount: 15000, paymentMethod: "Card", status: "Confirmed" },
+  { id: "TXN-00124-4568", guest: "Michael Smith", email: "michael.smith@example.com", event: "Lagos City Tour", date: "2025-03-21", tickets: 1, ticketTier: "Standard Pass", amount: 25500, paymentMethod: "Bank Transfer", status: "Pending" },
+  { id: "TXN-00125-4569", guest: "Emily Davis", email: "emily.davis@example.com", event: "Detty December", date: "2025-04-10", tickets: 10, ticketTier: "VIP Table", amount: 30200, paymentMethod: "Card", status: "Cancelled" },
+  { id: "TXN-00126-4570", guest: "David Brown", email: "david.brown@example.com", event: "Lekki Arts Market", date: "2025-05-05", tickets: 9, ticketTier: "General Admission", amount: 45700, paymentMethod: "Card", status: "Confirmed" },
+  { id: "TXN-00127-4571", guest: "Sophia Wilson", email: "sophia.wilson@example.com", event: "Beach Resort", date: "2025-06-15", tickets: 1, ticketTier: "Day Pass", amount: 60900, paymentMethod: "Card", status: "Confirmed" },
+  { id: "TXN-00128-4572", guest: "James Taylor", email: "james.taylor@example.com", event: "Ojude Oba Festival", date: "2025-07-30", tickets: 2, ticketTier: "VIP Pass", amount: 75300, paymentMethod: "Bank Transfer", status: "Cancelled" },
+  { id: "TXN-00129-4573", guest: "Olivia Martinez", email: "olivia.martinez@example.com", event: "Ojude Oba Festival", date: "2025-08-25", tickets: 8, ticketTier: "General Admission", amount: 85600, paymentMethod: "Card", status: "Confirmed" },
+  { id: "TXN-00130-4574", guest: "Liam Anderson", email: "liam.anderson@example.com", event: "Lekki Arts Market", date: "2025-09-17", tickets: 15, ticketTier: "Group Pass", amount: 90100, paymentMethod: "Card", status: "Cancelled" },
+  { id: "TXN-00131-4575", guest: "Emma Thomas", email: "emma.thomas@example.com", event: "Beach Resort", date: "2025-10-12", tickets: 20, ticketTier: "Executive Suite", amount: 100000, paymentMethod: "Bank Transfer", status: "Pending" },
+  { id: "TXN-00132-4576", guest: "Noah Jackson", email: "noah.jackson@example.com", event: "Lagos City Tour", date: "2025-11-29", tickets: 16, ticketTier: "Group Tour", amount: 120500, paymentMethod: "Card", status: "Pending" },
 ];
 
 export const transactions: Transaction[] = [
@@ -186,6 +186,16 @@ export const timelinePosts: TimelinePost[] = [
     coverUrl: "https://images.unsplash.com/photo-1507525428034-b723cf961d3e?w=800&q=80",
     views: 200,
     postedAgo: "50 days ago",
+    durationLabel: "20:08"
+  },
+  {
+    id: "magic-land-amusement-park",
+    title: "Magic Land Amusement Park, Abuja",
+    channel: "Relaxation NTV",
+    category: "Events",
+    coverUrl: "https://images.unsplash.com/photo-1513889961551-628c1e5e2ee9?w=800&q=80",
+    views: 2300000,
+    postedAgo: "120days ago",
     durationLabel: "20:08"
   }
 ];

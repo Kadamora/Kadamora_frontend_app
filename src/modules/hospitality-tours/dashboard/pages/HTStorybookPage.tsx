@@ -1,14 +1,15 @@
 import { useState, useMemo } from 'react';
 import StatusBadge from '@shared/components/Tag/StatusBadge';
 import ListingCategoryCard from '@modules/hospitality-tours/components/ListingCategoryCard';
-import WelcomeBanner from '@modules/hospitality-tours/components/WelcomeBanner';
-import TableToolbar from '@modules/hospitality-tours/components/TableToolbar';
+import WelcomeBanner from '@shared/components/Dashboard/WelcomeBanner';
+import TableToolbar from '@shared/components/Table/TableToolbar';
+import { BOOKING_FILTER_OPTIONS } from '@modules/hospitality-tours/data/filterOptions';
 import Table, { type Column } from '@shared/components/Table/Table';
 import TimelineCard from '@modules/hospitality-tours/components/TimelineCard';
 import ReviewCard from '@modules/hospitality-tours/components/ReviewCard';
 import SignOutModal from '@shared/components/Modal/SignOutModal';
 import { bookings as mockBookings, reviews as mockReviews, timelinePosts as mockTimeline } from '@modules/hospitality-tours/data/mock';
-import StatCard from '@modules/hospitality-tours/components/StatCard';
+import StatCard from '@shared/components/Cards/StatCard';
 import type { Booking } from '@modules/hospitality-tours/types';
 import HTItemCard from '@modules/hospitality-tours/components/HTItemCard';
 import HTButton from '@modules/hospitality-tours/components/HTButton';
@@ -21,7 +22,6 @@ import HTListingDetailView from '@modules/hospitality-tours/components/listing-d
 import { IDANRE_HILL_MOCK, OJUDE_OBA_MOCK } from '@modules/hospitality-tours/data/mockListingDetails';
 import HTTimelineFeedView from '@modules/hospitality-tours/components/timeline/HTTimelineFeedView';
 import HTTimelinePostDetailView from '@modules/hospitality-tours/components/timeline/HTTimelinePostDetailView';
-import HTNewPostModal from '@modules/hospitality-tours/components/timeline/HTNewPostModal';
 import HTPaymentOverviewCard from '@modules/hospitality-tours/components/wallet/HTPaymentOverviewCard';
 import HTTransactionHistoryTable from '@modules/hospitality-tours/components/wallet/HTTransactionHistoryTable';
 import HTTopUpModal from '@modules/hospitality-tours/components/wallet/HTTopUpModal';
@@ -36,7 +36,6 @@ export default function HTStorybookPage() {
     const [tableSearch, setTableSearch] = useState('');
     const [tableFilter, setTableFilter] = useState('all');
     const [isSignOutModalOpen, setIsSignOutModalOpen] = useState(false);
-    const [isNewPostModalOpen, setIsNewPostModalOpen] = useState(false);
 
     const filteredBookings = useMemo(() => {
         return mockBookings.filter((b) => {
@@ -348,6 +347,7 @@ export default function HTStorybookPage() {
                             title="RECENT BOOKINGS"
                             searchValue={tableSearch}
                             onSearchChange={setTableSearch}
+                            filterOptions={BOOKING_FILTER_OPTIONS}
                             selectedFilter={tableFilter}
                             onFilterChange={setTableFilter}
                         />
@@ -408,13 +408,7 @@ export default function HTStorybookPage() {
                         >
                             Trigger Sign Out Modal
                         </button>
-                        <button
-                            type="button"
-                            onClick={() => setIsNewPostModalOpen(true)}
-                            className="px-4 py-2 bg-[#002E62] text-white rounded-xl text-xs font-semibold hover:bg-[#072440] transition-colors cursor-pointer"
-                        >
-                            Trigger New Post Modal
-                        </button>
+                       
 
                         <SignOutModal
                             isOpen={isSignOutModalOpen}
@@ -425,11 +419,7 @@ export default function HTStorybookPage() {
                             }}
                         />
 
-                        <HTNewPostModal
-                            isOpen={isNewPostModalOpen}
-                            onClose={() => setIsNewPostModalOpen(false)}
-                            onSubmitPost={(post) => alert(`Post added: ${post.title}`)}
-                        />
+                       
                     </div>
                 </section>
             )}
@@ -539,9 +529,7 @@ export default function HTStorybookPage() {
 
                     <div className="border border-slate-200 rounded-2xl p-4 sm:p-6 bg-slate-50">
                         <HTTimelineFeedView
-                            posts={mockTimeline}
                             onSelectPost={(id) => alert(`Selected post: ${id}`)}
-                            onMakePost={() => alert('Make post clicked!')}
                         />
                     </div>
                 </section>
@@ -559,8 +547,7 @@ export default function HTStorybookPage() {
 
                     <div className="border border-slate-200 rounded-2xl p-4 sm:p-6 bg-slate-50">
                         <HTTimelinePostDetailView
-                            post={mockTimeline[0]}
-                            relatedPosts={mockTimeline.slice(1)}
+                            postId={mockTimeline[0]?.id ?? ''}
                             onSelectPost={(id) => alert(`Selected related post: ${id}`)}
                         />
                     </div>

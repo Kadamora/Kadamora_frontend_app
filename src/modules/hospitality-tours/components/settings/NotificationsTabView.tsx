@@ -1,8 +1,60 @@
-import { useState } from 'react';
-import { FiGitPullRequest, FiCreditCard, FiMessageSquare, FiThumbsUp, FiInfo } from 'react-icons/fi';
+import { useState, type ReactNode } from 'react';
+import {
+    FiFileText,
+    FiGitPullRequest,
+    FiMessageSquare,
+    FiTag,
+    FiThumbsUp,
+} from 'react-icons/fi';
+import Toggle from '@shared/components/Forms/Toggle';
+
+interface NotificationPreferenceItem {
+    key: string;
+    icon: ReactNode;
+    title: string;
+    description: string;
+}
+
+const NOTIFICATION_ITEMS: NotificationPreferenceItem[] = [
+    {
+        key: 'incoming',
+        icon: <FiGitPullRequest className="h-4 w-4 text-[#16A34A]" />,
+        title: 'Incoming Request',
+        description:
+            'Get notified whenever a visitor makes a new booking or request on any of your listings.',
+    },
+    {
+        key: 'payment',
+        icon: <FiTag className="h-4 w-4 text-[#16A34A]" />,
+        title: 'Payment Received',
+        description:
+            'Get notified when a payment for a booking is confirmed and added to your wallet.',
+    },
+    {
+        key: 'comment',
+        icon: <FiMessageSquare className="h-4 w-4 text-[#16A34A]" />,
+        title: 'Post Comment (Timeline)',
+        description:
+            'Get notified when someone comments on a post you shared on the timeline.',
+    },
+    {
+        key: 'reaction',
+        icon: <FiThumbsUp className="h-4 w-4 text-[#16A34A]" />,
+        title: 'Post Reaction (Timeline)',
+        description:
+            'Get notified when someone likes or reacts to your timeline posts.',
+    },
+    {
+        key: 'ticket',
+        icon: <FiFileText className="h-4 w-4 text-[#16A34A]" />,
+        title: 'Ticket Raise (Support)',
+        description:
+            'Get notified when there is a new reply or status update on your support tickets.',
+    },
+];
 
 export default function NotificationsTabView() {
-    const [toggles, setToggles] = useState<Record<string, boolean>>({
+    const [preferences, setPreferences] = useState<Record<string, boolean>>({
         incoming: false,
         payment: false,
         comment: false,
@@ -10,74 +62,42 @@ export default function NotificationsTabView() {
         ticket: false,
     });
 
-    const toggle = (key: string) => {
-        setToggles((prev) => ({ ...prev, [key]: !prev[key] }));
+    const handleToggleChange = (key: string, checked: boolean) => {
+        setPreferences((prev) => ({ ...prev, [key]: checked }));
     };
 
-    const items = [
-        {
-            key: 'incoming',
-            icon: <FiGitPullRequest className="h-5 w-5 text-[#16A34A]" />,
-            title: 'Incoming Request',
-            desc: 'Lorem ipsum dolor sit amet consectetur. Pellentesque pellentesque nunc ut ante id ac vel. Sagittis diam penatibus magna scelerisque amet.',
-        },
-        {
-            key: 'payment',
-            icon: <FiCreditCard className="h-5 w-5 text-[#16A34A]" />,
-            title: 'Payment Received',
-            desc: 'Lorem ipsum dolor sit amet consectetur. Pellentesque pellentesque nunc ut ante id ac vel. Sagittis diam penatibus magna scelerisque amet.',
-        },
-        {
-            key: 'comment',
-            icon: <FiMessageSquare className="h-5 w-5 text-[#16A34A]" />,
-            title: 'Post Comment (Timeline)',
-            desc: 'Lorem ipsum dolor sit amet consectetur. Pellentesque pellentesque nunc ut ante id ac vel. Sagittis diam penatibus magna scelerisque amet.',
-        },
-        {
-            key: 'reaction',
-            icon: <FiThumbsUp className="h-5 w-5 text-[#16A34A]" />,
-            title: 'Post Reaction (Timeline)',
-            desc: 'Lorem ipsum dolor sit amet consectetur. Pellentesque pellentesque nunc ut ante id ac vel. Sagittis diam penatibus magna scelerisque amet.',
-        },
-        {
-            key: 'ticket',
-            icon: <FiInfo className="h-5 w-5 text-[#16A34A]" />,
-            title: 'Ticket Raise (Support)',
-            desc: 'Lorem ipsum dolor sit amet consectetur. Pellentesque pellentesque nunc ut ante id ac vel. Sagittis diam penatibus magna scelerisque amet.',
-        },
-    ];
-
     return (
-        <div className="bg-white border border-[#BED3EB] rounded-2xl p-6 sm:p-8 shadow-2xs space-y-4 animate-fade-in">
-            <div className="divide-y divide-[#E2E8F0]">
-                {items.map((item) => {
-                    const isEnabled = !!toggles[item.key];
+        <div className="bg-white border border-[#E4E4E7] rounded-2xl p-5 sm:p-6 shadow-2xs animate-fade-in">
+            <div className="bg-white border border-[#F1F5F9] rounded-xl px-5 sm:px-6 divide-y divide-[#F1F5F9]">
+                {NOTIFICATION_ITEMS.map((item) => {
+                    const isEnabled = Boolean(preferences[item.key]);
                     return (
-                        <div key={item.key} className="py-5 first:pt-0 last:pb-0 flex items-center justify-between gap-6">
-                            <div className="flex items-start gap-4">
-                                <div className="w-10 h-10 rounded-full bg-[#DCFCE7]/60 border border-[#BBF7D0] flex items-center justify-center shrink-0 mt-0.5">
+                        <div
+                            key={item.key}
+                            className="py-5 flex items-center justify-between gap-6"
+                        >
+                            <div className="flex items-start gap-4 min-w-0">
+                                <div className="w-9 h-9 rounded-full bg-[#DCFCE7]/70 flex items-center justify-center shrink-0 mt-0.5">
                                     {item.icon}
                                 </div>
-                                <div className="space-y-1">
-                                    <h4 className="text-sm font-bold text-[#0F172A]">{item.title}</h4>
-                                    <p className="text-xs text-[#64748B] max-w-xl leading-relaxed">{item.desc}</p>
+                                <div className="space-y-0.5 min-w-0">
+                                    <h4 className="text-sm font-bold text-[#002E62]">
+                                        {item.title}
+                                    </h4>
+                                    <p className="text-xs text-[#71717A] leading-relaxed">
+                                        {item.description}
+                                    </p>
                                 </div>
                             </div>
 
-                            {/* Toggle Switch */}
-                            <button
-                                type="button"
-                                onClick={() => toggle(item.key)}
-                                className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none ${
-                                    isEnabled ? 'bg-[#002E62]' : 'bg-[#CBD5E1]'
-                                }`}
-                            >
-                                <span
-                                    className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow-md ring-0 transition duration-200 ease-in-out ${
-                                        isEnabled ? 'translate-x-5' : 'translate-x-0'
-                                    }`}
-                                />
-                            </button>
+                            <Toggle
+                                checked={isEnabled}
+                                onChange={(next) => handleToggleChange(item.key, next)}
+                                size="sm"
+                                activeColor="bg-[#16A34A]"
+                                inactiveColor="bg-[#9CA3AF]"
+                                ariaLabel={`Toggle ${item.title} notifications`}
+                            />
                         </div>
                     );
                 })}

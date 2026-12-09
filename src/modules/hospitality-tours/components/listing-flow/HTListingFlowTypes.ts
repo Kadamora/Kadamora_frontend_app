@@ -17,9 +17,14 @@ export interface SocialMedia {
 
 export interface ScheduleItem {
     id: string;
-    time: string;
-    activity: string;
-    day: string;
+    time: string; // HH:MM e.g. "10:00"
+    activity: string; // maps to title
+    day?: string;
+    date?: string; // YYYY-MM-DD
+    title?: string;
+    stateId?: string;
+    city?: string;
+    description?: string;
 }
 
 export interface RoomType {
@@ -28,13 +33,16 @@ export interface RoomType {
     price: string;
     capacity: string;
     amenities: string[];
+    description?: string;
+    roomCount?: string | number;
 }
 
 export interface TicketType {
     id: string;
-    name: string;
-    price: string;
-    description: string;
+    name: string; // e.g. "VVIP", "Regular"
+    price: string | number; // e.g. 340000
+    availableQuantity?: string | number;
+    description?: string;
 }
 
 export interface GalleryItem {
@@ -46,10 +54,15 @@ export interface GalleryItem {
 export interface HTListingFormState {
     // Basic Info (all categories)
     name: string;
+    eventType?: string; // "festival" | "concert" etc.
     category: string;
     description: string;
     tags: string[];
     postOnTimeline: boolean;
+
+    // Optional event fields
+    expectedAttendees?: string;
+    videoTourUrl?: string;
 
     // Cities & Destinations / Arts & Culture specific
     fromDate: string;
@@ -59,14 +72,21 @@ export interface HTListingFormState {
 
     // Location & Contact (all categories)
     state: string;
+    stateId?: string;
     city: string;
     address: string;
     pinLocation: string;
+    latitude?: number;
+    longitude?: number;
     phone: string;
     email: string;
     socialMedia: SocialMedia;
 
     // Events & Festivals — Location & Dates
+    startDate?: string;
+    startTime?: string;
+    endDate?: string;
+    endTime?: string;
     eventFromDate: string;
     eventToDate: string;
     eventVenue: string;
@@ -86,13 +106,20 @@ export interface HTListingFormState {
     checkOutTime: string;
     cancellationPolicy: string;
     petsAllowed: boolean;
+    childrenWelcome: boolean;
     smokingAllowed: boolean;
+    eventsAllowed: boolean;
+    additionalNote: string;
     extraPolicies: string;
 
-    // Ticketing (Parks & Nature, Events & Festivals)
+    // Ticketing (Parks & Nature, Events & Festivals, Arts & Culture)
     ticketTypes: TicketType[];
     ticketingPlatform: string;
     bookingLink: string;
+
+    // Arts & Culture — Opening Hours
+    openingTime?: string;
+    closingTime?: string;
 
     // Media & Gallery
     coverPhoto: File | null;

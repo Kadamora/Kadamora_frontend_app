@@ -1,15 +1,18 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { useNavigate, useParams } from 'react-router';
+import { Link, useNavigate, useParams } from 'react-router';
 import { IoEye } from 'react-icons/io5';
 import { IoIosEyeOff } from 'react-icons/io';
 import { useResetPasswordMutation } from '@shared/api/auth.api';
 import { showSuccessToast, showErrorToast } from '@shared/components/Toast/Toast';
+import { useAppDispatch } from '@store/hooks';
+import { logout } from '@store/auth/auth.slice';
 
 export interface ResetPasswordProps {
     title?: string;
     subtitle?: string;
     buttonText?: string;
     loginUrl?: string;
+    verifyUrl?: string;
     customResetMutation?: any;
 }
 
@@ -18,9 +21,11 @@ export default function ResetPassword({
     subtitle = "Please enter your new password below. Ensure it is at least 8 characters long and matches the confirmation field.",
     buttonText = "Save",
     loginUrl = "/auth/login",
+    verifyUrl = "/auth/forgot-password/verify",
     customResetMutation,
 }: ResetPasswordProps) {
     const navigate = useNavigate();
+    const dispatch = useAppDispatch();
     const { code } = useParams<{ code: string }>();
     const [showPassword, setShowPassword] = useState(false);
     const [showConfirm, setShowConfirm] = useState(false);
@@ -65,21 +70,30 @@ export default function ResetPassword({
         setErrorMessage(null);
 
         try {
-            const response = await triggerResetPassword({
+            const res = await triggerResetPassword({
                 email,
                 newPassword: password,
                 confirmPassword: confirm,
-                otp: code || '',
+                otp: (code || '').trim(),
             }).unwrap();
 
+            const successMsg = res?.message || 'Your password has been reset successfully';
+
+            dispatch(logout());
+            sessionStorage.setItem('authSuccessMessage', successMsg);
             showSuccessToast(
                 "Password Reset Successful",
-                response.message || "Your password has been updated successfully."
+                successMsg
             );
 
             form.reset();
             sessionStorage.removeItem('resetEmail');
-            setTimeout(() => navigate(loginUrl), 1500);
+            setTimeout(() => {
+                navigate(loginUrl, {
+                    replace: true,
+                    state: { message: successMsg },
+                });
+            }, 1200);
         } catch (err: any) {
             const message =
                 err?.data?.message ||
@@ -191,6 +205,13 @@ export default function ResetPassword({
                         buttonText
                     )}
                 </button>
+
+                <div className="text-center text-xs sm:text-sm text-gray-500 pt-1">
+                    Wrong or expired OTP?{' '}
+                    <Link to={verifyUrl} className="text-secondary font-semibold underline hover:text-black">
+                        Re-enter or resend code
+                    </Link>
+                </div>
             </form>
         </div>
     );
