@@ -1,136 +1,256 @@
-import { useState, useMemo } from 'react';
-import { FiSearch, FiPlus } from 'react-icons/fi';
+import { useMemo, useState } from 'react';
+import { FiPlus, FiSearch } from 'react-icons/fi';
+// import { FiUser } from 'react-icons/fi';
 import Input from '@shared/components/Forms/Input';
-import type { TimelinePost } from '../../types';
-import HTTimelineFeedCard from './HTTimelineFeedCard';
-import HTNewPostModal from './HTNewPostModal';
 import WelcomeBanner from '@shared/components/Dashboard/WelcomeBanner';
+import ErrorState from '@shared/components/Feedback/ErrorState';
+import Pagination from '@shared/components/Pagination/Pagination';
+import { useDebounce } from '@shared/hooks/useDebounce';
+import {
+    useGetTimelineFeedQuery,
+    useGetTimelineModulesQuery,
+} from '../../api/timeline.api';
+import { extractApiErrorMessage } from '../../utils/businessValidation';
 import HTButton from '../HTButton';
+import HTEmptyState from '../HTEmptyState';
 import HTFilterTabs from '../HTFilterTabs';
+import HTTimelineFeedCard from './HTTimelineFeedCard';
+import HTTimelineFeedSkeleton from './HTTimelineFeedSkeleton';
+import HTNewPostModal from './HTNewPostModal';
 
-interface HTTimelineFeedViewProps {
-    posts: TimelinePost[];
+export interface HTTimelineFeedViewProps {
     onSelectPost: (postId: string) => void;
-    onMakePost?: () => void;
+    title?: string;
+    subtitle?: string;
+    hideBanner?: boolean;
+    allowCreate?: boolean;
+    limit?: number;
 }
 
-const CATEGORY_FILTERS = [
-    { key: 'all', label: 'All' },
-    { key: 'Events', label: 'Events' },
-    { key: 'Festival', label: 'Festival' },
-    { key: 'Season', label: 'Season' },
-    { key: 'Documentary', label: 'Documentary' },
-    { key: 'Gist', label: 'Gist' },
-    { key: 'Interview', label: 'Interview' },
-];
-
 export default function HTTimelineFeedView({
-    posts,
     onSelectPost,
-    onMakePost,
+    title = 'Explorer Timeline',
+    subtitle = '',
+    hideBanner = false,
+    allowCreate = true,
+    limit = 12,
 }: HTTimelineFeedViewProps) {
-    const [localPosts, setLocalPosts] = useState<TimelinePost[]>(posts);
-    const [selectedCategory, setSelectedCategory] = useState<string>('all');
+    const [selectedModule, setSelectedModule] = useState<string>('all');
+    // const [onlyMine, setOnlyMine] = useState<boolean>(false);
     const [searchTerm, setSearchTerm] = useState<string>('');
+    const [page, setPage] = useState<number>(1);
     const [isNewPostModalOpen, setIsNewPostModalOpen] = useState(false);
 
-    const filteredPosts = useMemo(() => {
-        return localPosts.filter((post) => {
-            const matchesCat =
-                selectedCategory === 'all' ||
-                post.category.toLowerCase() === selectedCategory.toLowerCase();
-            const matchesSearch =
-                post.title.toLowerCase().includes(searchTerm.toLowerCase()) ||
-                post.channel.toLowerCase().includes(searchTerm.toLowerCase());
-            return matchesCat && matchesSearch;
-        });
-    }, [localPosts, selectedCategory, searchTerm]);
+    const debouncedSearch = useDebounce(searchTerm.trim(), 400);
+    const effectiveSearch = debouncedSearch.length >= 2 ? debouncedSearch : undefined;
+    const isSearchTooShort = searchTerm.trim().length === 1;
 
-    const handleOpenModal = () => {
-        if (onMakePost) {
-            onMakePost();
-        } else {
-            setIsNewPostModalOpen(true);
-        }
+    // Fetch live module filter tabs from GET /api/v1/hospitality/timeline/modules
+    const { data: modulesResponse } = useGetTimelineModulesQuery();
+
+    const filterTabs = useMemo(() => {
+        const apiModules = modulesResponse?.data ?? [];
+        return [
+            { key: 'all', label: 'All' },
+            ...apiModules.map((mod) => ({
+                key: mod.value,
+                label: mod.label,
+            })),
+        ];
+    }, [modulesResponse?.data]);
+
+    // Fetch live paginated timeline feed from GET /api/v1/hospitality/timeline
+    const {
+        data: feedResponse,
+        isLoading,
+        isFetching,
+        isError,
+        error,
+        refetch,
+    } = useGetTimelineFeedQuery({
+        module: selectedModule === 'all' ? undefined : selectedModule,
+        search: effectiveSearch,
+        // mine: onlyMine ? true : undefined,
+        page,
+        limit,
+    });
+
+    const posts = feedResponse?.data ?? [];
+    const pagination = feedResponse?.pagination;
+
+    const handleModuleChange = (nextModule: string) => {
+        setSelectedModule(nextModule);
+        setPage(1);
     };
 
-    const handleAddPost = (newPostData: Partial<TimelinePost>) => {
-        const createdPost: TimelinePost = {
-            id: newPostData.id || `post-${Date.now()}`,
-            title: newPostData.title || 'New Timeline Post',
-            channel: newPostData.channel || 'Events TV',
-            category: newPostData.category || 'Events',
-            coverUrl: newPostData.coverUrl || 'https://images.unsplash.com/photo-1514525253161-7a46d19cd819?w=800&q=80',
-            views: newPostData.views || 0,
-            postedAgo: newPostData.postedAgo || 'Just now',
-            durationLabel: newPostData.durationLabel || '20:08',
-            description: newPostData.description,
-        };
-        setLocalPosts([createdPost, ...localPosts]);
+    // const handleToggleMine = () => {
+    //     setOnlyMine((prev) => !prev);
+    //     setPage(1);
+    // };
+
+    const handleSearchChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+        setSearchTerm(e.target.value);
+        setPage(1);
     };
+
+    const hasActiveFilter = Boolean(effectiveSearch || selectedModule !== 'all');
 
     return (
-        <div className="space-y-6 max-w-7xl mx-auto pb-12">
-            {/* Title Header */}
-                <WelcomeBanner title='Explorer Timeline' subtitle=''/>
+        <div className="space-y-6 max-w-7xl mx-auto pb-12 animate-fade-in">
+            {!hideBanner && <WelcomeBanner title={title} subtitle={subtitle} />}
 
-            {/* Top Toolbar: Filter Pills, Search Bar, and Make a Post Button */}
+            {/* Top Toolbar: Dynamic Module Chips, Search, and Make a Post CTA */}
             <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-                {/* Left: Category Filter Pills */}
-                <HTFilterTabs
-                    tabs={CATEGORY_FILTERS}
-                    activeTab={selectedCategory}
-                    onTabChange={setSelectedCategory}
-                />
+                <div className="flex items-center gap-2.5 flex-wrap">
+                    <HTFilterTabs
+                        tabs={filterTabs}
+                        activeTab={selectedModule}
+                        onTabChange={handleModuleChange}
+                    />
+
+                    {/* Temporarily disabled — uncomment when "My Posts" filter is ready
+                    <button
+                        type="button"
+                        onClick={handleToggleMine}
+                        aria-pressed={onlyMine}
+                        className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-xs font-semibold border transition-colors cursor-pointer ${
+                            onlyMine
+                                ? 'bg-[#002E62] text-white border-[#002E62]'
+                                : 'bg-white text-[#52525B] border-[#E4E4E7] hover:border-[#002E62]/40 hover:text-[#002E62]'
+                        }`}
+                    >
+                        <FiUser className="h-3.5 w-3.5" />
+                        <span>My Posts</span>
+                    </button>
+                    */}
+                </div>
 
                 {/* Right: Search & Make a Post CTA */}
                 <div className="flex items-center gap-3 w-full lg:w-auto">
-                    {/* Search Input */}
-                    <Input
-                        containerClassName="flex-1 lg:w-64"
-                        placeholder="Search"
-                        value={searchTerm}
-                        onChange={(e) => setSearchTerm(e.target.value)}
-                        leftIcon={<FiSearch className="h-4 w-4 text-slate-400" />}
-                        className="!py-2.5 !text-xs sm:!text-sm !border-[#E4E4E7] bg-white rounded-lg"
-                    />
+                    <div className="flex-1 lg:w-64">
+                        <Input
+                            placeholder="Search posts..."
+                            value={searchTerm}
+                            onChange={handleSearchChange}
+                            maxLength={100}
+                            leftIcon={<FiSearch className="h-4 w-4 text-slate-400" />}
+                            className="!py-2.5 !text-xs sm:!text-sm !border-[#E4E4E7] bg-white rounded-lg"
+                        />
+                        {isSearchTooShort && (
+                            <p className="text-[11px] text-slate-400 mt-1">
+                                Type at least 2 characters to search
+                            </p>
+                        )}
+                    </div>
 
-                    {/* Make a Post Button */}
-                    <HTButton
-                        variant="primary"
-                        size="md"
-                        icon={<FiPlus className="h-4 w-4" />}
-                        onClick={handleOpenModal}
-                        className="whitespace-nowrap"
-                    >
-                        Make a Post
-                    </HTButton>
+                    {allowCreate && (
+                        <HTButton
+                            variant="primary"
+                            size="md"
+                            icon={<FiPlus className="h-4 w-4" />}
+                            onClick={() => setIsNewPostModalOpen(true)}
+                            className="whitespace-nowrap"
+                        >
+                            Make a Post
+                        </HTButton>
+                    )}
                 </div>
             </div>
 
-            {/* Grid Layout of Timeline Posts */}
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 pt-2">
-                {filteredPosts.map((post) => (
-                    <HTTimelineFeedCard
-                        key={post.id}
-                        post={post}
-                        onClick={() => onSelectPost(post.id)}
+            {/* Feed Body — keyed on selectedModule so switching tabs plays smooth fade-in */}
+            <div key={selectedModule} className="animate-fade-in">
+                {isLoading ? (
+                    <HTTimelineFeedSkeleton count={6} />
+                ) : isError ? (
+                    <ErrorState
+                        title="Unable to load timeline"
+                        message={extractApiErrorMessage(
+                            error,
+                            'Failed to retrieve timeline posts. Please try again.',
+                        )}
+                        onRetry={refetch}
                     />
-                ))}
-            </div>
+                ) : posts.length === 0 ? (
+                    <div className="bg-white border border-[#BED3EB] rounded-2xl">
+                        <HTEmptyState
+                            title={
+                                hasActiveFilter
+                                    ? 'No matching timeline posts'
+                                    : 'No timeline posts yet'
+                            }
+                            description={
+                                hasActiveFilter
+                                    ? 'Try adjusting your search keywords or selecting another category tab.'
+                                    : 'Share festival highlights, destination moments, and tour stories with the Kadamora community.'
+                            }
+                            action={
+                                hasActiveFilter ? (
+                                    <button
+                                        type="button"
+                                        onClick={() => {
+                                            setSelectedModule('all');
+                                            setSearchTerm('');
+                                            setPage(1);
+                                        }}
+                                        className="px-5 py-2.5 rounded-xl border border-slate-200 bg-white text-xs sm:text-sm font-semibold text-[#002E62] hover:bg-slate-50 transition-colors cursor-pointer"
+                                    >
+                                        Reset Filters
+                                    </button>
+                                ) : allowCreate ? (
+                                    <HTButton
+                                        variant="primary"
+                                        size="md"
+                                        icon={<FiPlus className="h-4 w-4" />}
+                                        onClick={() => setIsNewPostModalOpen(true)}
+                                    >
+                                        Make a Post
+                                    </HTButton>
+                                ) : undefined
+                            }
+                        />
+                    </div>
+                ) : (
+                    <>
+                        <div
+                            className={`grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5 pt-1 transition-opacity ${
+                                isFetching ? 'opacity-70' : 'opacity-100'
+                            }`}
+                        >
+                            {posts.map((post) => (
+                                <HTTimelineFeedCard
+                                    key={post.id}
+                                    post={post}
+                                    onClick={() => onSelectPost(post.id)}
+                                />
+                            ))}
+                        </div>
 
-            {filteredPosts.length === 0 && (
-                <div className="text-center py-16 bg-white rounded-2xl border border-slate-200">
-                    <p className="text-sm text-slate-500">No timeline posts found matching your filter.</p>
-                </div>
-            )}
+                        {pagination && pagination.totalPages > 1 && (
+                            <Pagination
+                                page={pagination.page}
+                                totalPages={pagination.totalPages}
+                                total={pagination.total}
+                                onPageChange={(nextPage) => {
+                                    setPage(nextPage);
+                                    window.scrollTo({ top: 0, behavior: 'smooth' });
+                                }}
+                                isLoading={isFetching}
+                            />
+                        )}
+                    </>
+                )}
+            </div>
 
             {/* New Post Modal */}
-            <HTNewPostModal
-                isOpen={isNewPostModalOpen}
-                onClose={() => setIsNewPostModalOpen(false)}
-                onSubmitPost={handleAddPost}
-            />
+            {allowCreate && (
+                <HTNewPostModal
+                    isOpen={isNewPostModalOpen}
+                    onClose={() => setIsNewPostModalOpen(false)}
+                    onPostCreated={() => {
+                        setPage(1);
+                    }}
+                />
+            )}
         </div>
     );
 }

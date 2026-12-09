@@ -5,6 +5,7 @@ export interface PhoneNumberInputProps {
     id?: string;
     name?: string;
     title?: string;
+    placeholder?: string;
     value: string;
     onChange: (value: string) => void;
     required?: boolean;
@@ -16,6 +17,7 @@ export default function PhoneNumberInput({
     id = 'phone',
     name = 'phone',
     title,
+    placeholder = 'Enter your phone number',
     value,
     onChange,
     required,
@@ -40,7 +42,7 @@ export default function PhoneNumberInput({
                     defaultCountry={defaultCountry as any}
                     value={value}
                     onChange={onChange}
-                    placeholder="Enter your phone number"
+                    placeholder={placeholder}
                     className="w-full"
                     inputClassName="!w-full !px-3 !py-2.5 !bg-transparent !border-0 !outline-none !ring-0 !shadow-none !text-[14px] !font-medium placeholder:!text-[#52525B]"
                     inputProps={{ id, name, required, disabled }}

@@ -1,15 +1,28 @@
+export * from './destinations.types';
+export * from './events.types';
+export * from './parks.types';
+export * from './hotels.types';
+export * from './arts.types';
+export * from './business.types';
+export * from './timeline.types';
+export * from './reviews.types';
+
 export type BookingStatus = "Confirmed" | "Pending" | "Cancelled";
 export type TransactionStatus = "Completed" | "Pending" | "Failed";
 export type TransactionType = "Deposit" | "Withdraw";
 
 export interface Booking {
-  id: string; 
+  id: string;
   guest: string;
+  email?: string;
   event: string;
-  date: string; 
+  date: string;
   tickets: number;
+  ticketTier?: string;
   amount: number;
+  paymentMethod?: string;
   status: BookingStatus;
+  checkedIn?: boolean;
 }
 
 export interface Transaction {

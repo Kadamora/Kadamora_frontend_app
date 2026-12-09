@@ -50,6 +50,16 @@ const authSlice = createSlice({
             state.refreshToken = refreshToken;
             state.isAuthenticated = true;
         },
+        updateUserRoles(state, action: PayloadAction<string[]>) {
+            if (state.user) {
+                state.user.roles = action.payload;
+            }
+        },
+        updateUser(state, action: PayloadAction<Partial<AccountData>>) {
+            if (state.user) {
+                state.user = { ...state.user, ...action.payload };
+            }
+        },
     },
     extraReducers(builder) {
         builder.addMatcher(
@@ -78,5 +88,5 @@ const authSlice = createSlice({
     },
 });
 
-export const { logout, setCredentials, setTokens } = authSlice.actions;
+export const { logout, setCredentials, setTokens, updateUserRoles, updateUser } = authSlice.actions;
 export default authSlice.reducer;
