@@ -12,6 +12,7 @@ import type {
     DestinationReviewsResponse,
     AddDestinationReviewPayload,
     AddDestinationReviewResponse,
+    ListingSubCategoriesResponse,
 } from '../types/destinations.types';
 
 export const parksApi = baseApi.injectEndpoints({
@@ -116,6 +117,15 @@ export const parksApi = baseApi.injectEndpoints({
                 { type: 'HospitalityPark' as const, id: 'LIST' },
             ],
         }),
+
+        // 8. List Parks & Nature sub-categories (public)
+        getParkSubCategories: builder.query<ListingSubCategoriesResponse, void>({
+            query: () => ({
+                url: '/api/v1/hospitality/listings/parks/sub-categories',
+                method: 'GET',
+            }),
+            providesTags: [{ type: 'HospitalityPark' as const, id: 'SUB_CATEGORIES' }],
+        }),
     }),
 });
 
@@ -127,4 +137,5 @@ export const {
     useDeleteParkListingMutation,
     useGetParkReviewsQuery,
     useAddParkReviewMutation,
+    useGetParkSubCategoriesQuery,
 } = parksApi;

@@ -7,6 +7,11 @@ import type {
     CreateEventResponse,
     UpdateEventPayload,
     DeleteEventResponse,
+    EventSubCategoriesResponse,
+    GetPublicEventsParams,
+    PublicEventsResponse,
+    GetFeaturedEventsParams,
+    FeaturedEventsResponse,
 } from '../types/events.types';
 import type {
     DestinationReviewsResponse,
@@ -116,6 +121,56 @@ export const eventsApi = baseApi.injectEndpoints({
                 { type: 'HospitalityEvent' as const, id: 'LIST' },
             ],
         }),
+
+        // 8. List Events & Festivals sub-categories (public)
+        getEventSubCategories: builder.query<EventSubCategoriesResponse, void>({
+            query: () => ({
+                url: '/api/v1/hospitality/listings/events/sub-categories',
+                method: 'GET',
+            }),
+            providesTags: [{ type: 'HospitalityEvent' as const, id: 'SUB_CATEGORIES' }],
+        }),
+
+        // 9. Public upcoming events & festivals (paginated, filterable by subCategories & search)
+        getPublicEvents: builder.query<PublicEventsResponse, GetPublicEventsParams | void>({
+            query: (params) => {
+                const queryParams: Record<string, string | number> = {};
+                if (params?.page !== undefined) queryParams.page = params.page;
+                if (params?.limit !== undefined) queryParams.limit = params.limit;
+                if (params?.subCategories?.trim()) queryParams.subCategories = params.subCategories.trim();
+                if (params?.search?.trim()) queryParams.search = params.search.trim();
+
+                return {
+                    url: '/api/v1/hospitality/events',
+                    method: 'GET',
+                    params: Object.keys(queryParams).length > 0 ? queryParams : undefined,
+                };
+            },
+            providesTags: (result) =>
+                result?.data
+                    ? [
+                          ...result.data.map(({ id }) => ({ type: 'HospitalityEvent' as const, id })),
+                          { type: 'HospitalityEvent' as const, id: 'PUBLIC_LIST' },
+                      ]
+                    : [{ type: 'HospitalityEvent' as const, id: 'PUBLIC_LIST' }],
+        }),
+
+        // 10. Public featured events & festivals (filterable by limit, subCategories & search)
+        getFeaturedEvents: builder.query<FeaturedEventsResponse, GetFeaturedEventsParams | void>({
+            query: (params) => {
+                const queryParams: Record<string, string | number> = {};
+                if (params?.limit !== undefined) queryParams.limit = params.limit;
+                if (params?.subCategories?.trim()) queryParams.subCategories = params.subCategories.trim();
+                if (params?.search?.trim()) queryParams.search = params.search.trim();
+
+                return {
+                    url: '/api/v1/hospitality/events/featured',
+                    method: 'GET',
+                    params: Object.keys(queryParams).length > 0 ? queryParams : undefined,
+                };
+            },
+            providesTags: [{ type: 'HospitalityEvent' as const, id: 'FEATURED_LIST' }],
+        }),
     }),
 });
 
@@ -127,4 +182,8 @@ export const {
     useDeleteEventListingMutation,
     useGetEventReviewsQuery,
     useAddEventReviewMutation,
+    useGetEventSubCategoriesQuery,
+    useGetPublicEventsQuery,
+    useLazyGetPublicEventsQuery,
+    useGetFeaturedEventsQuery,
 } = eventsApi;

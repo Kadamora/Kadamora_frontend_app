@@ -155,12 +155,7 @@ export function handleInactiveAccountLogout(message: string, customDispatch?: Di
 
     if (typeof window !== 'undefined') {
         const isAdmin = window.location.pathname.startsWith('/admin');
-        const isHT = window.location.pathname.startsWith('/hospitality-tours');
-        const loginPath = isAdmin
-            ? '/admin/auth/login'
-            : isHT
-            ? '/hospitality-tours/auth/login'
-            : '/auth/login';
+        const loginPath = isAdmin ? '/admin/auth/login' : '/auth/login';
 
         if (!window.location.pathname.includes('/login')) {
             window.location.href = loginPath;

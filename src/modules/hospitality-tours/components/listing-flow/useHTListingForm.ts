@@ -5,6 +5,7 @@ import type {
     ScheduleItem,
     TicketType,
     RoomType,
+    PricingOption,
 } from './HTListingFlowTypes';
 
 export interface HTListingFormContextValue {
@@ -16,12 +17,17 @@ export interface HTListingFormContextValue {
     toggleAmenity: (amenity: string) => void;
     addCustomAmenity: (amenity: string) => void;
     addScheduleItem: (item: Omit<ScheduleItem, 'id'>) => void;
+    updateScheduleItem: (id: string, updates: Partial<ScheduleItem>) => void;
     removeScheduleItem: (id: string) => void;
     addTicketType: (ticket: Omit<TicketType, 'id'>) => void;
     removeTicketType: (id: string) => void;
     updateTicketType: (id: string, updates: Partial<TicketType>) => void;
     addRoomType: (room: Omit<RoomType, 'id'>) => void;
+    updateRoomType: (id: string, updates: Partial<RoomType>) => void;
     removeRoomType: (id: string) => void;
+    addPricingOption: (option: Omit<PricingOption, 'id'>) => void;
+    updatePricingOption: (id: string, updates: Partial<PricingOption>) => void;
+    removePricingOption: (id: string) => void;
     setCoverPhoto: (file: File | null) => void;
     addGalleryPhotos: (files: File[]) => void;
     removeGalleryPhoto: (id: string) => void;

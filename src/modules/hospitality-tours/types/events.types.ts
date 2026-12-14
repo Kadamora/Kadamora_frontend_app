@@ -48,6 +48,7 @@ export interface GetEventListingsParams {
 export interface EventListItem {
     id: string;
     name: string;
+    hospitalityCategory?: PublicHospitalityCategory | null;
     category: string;
     status: 'draft' | 'published' | 'archived' | string;
     description: string;
@@ -55,9 +56,10 @@ export interface EventListItem {
     state?: DestinationState | null;
     coverPhotoUrl?: string;
     rating?: DestinationRating;
+    isFavorite?: boolean;
     ticketTierCount?: number;
     lowestTicketPrice?: string | null;
-    eventType: string;
+    eventType: EventSubCategory | string;
     startDate: string;
     startTime: string;
     endDate?: string | null;
@@ -72,10 +74,11 @@ export interface EventListItem {
 export interface EventListingDetail {
     id: string;
     listingType?: string;
+    hospitalityCategory?: PublicHospitalityCategory | null;
     status: 'draft' | 'published' | 'archived' | string;
     publishedAt?: string | null;
     name: string;
-    eventType: string;
+    eventType: EventSubCategory | string;
     category: string;
     description: string;
     tags?: string[];
@@ -113,8 +116,8 @@ export interface EventListingDetail {
 
 export interface CreateEventPayload {
     name: string;
-    eventType: string; // e.g. "festival", "concert"
-    category: string; // e.g. "culture_heritage"
+    eventType: string; // sub-category UUID from GET /hospitality/listings/events/sub-categories
+    category?: string; // optional: backend derives from eventType's slug
     description: string;
     tags?: string[];
     postOnTimeline?: boolean;
@@ -174,5 +177,114 @@ export interface DeleteEventResponse {
     success: boolean;
     statusCode: number;
     message: string;
-    data?: any;
+    data?: unknown;
+}
+
+// ─── Event Sub-Categories (GET /hospitality/listings/events/sub-categories) ──
+
+export interface EventSubCategory {
+    id: string;
+    name: string;
+    slug: string;
+}
+
+export interface EventSubCategoriesResponse {
+    success: boolean;
+    statusCode: number;
+    message: string;
+    data: EventSubCategory[];
+    errors?: Record<string, string[] | string> | null;
+}
+
+// ─── Public Events & Featured Events (GET /hospitality/events[/*]) ────────────
+
+export interface PublicHospitalityCategory {
+    id: string;
+    name: string;
+    fullName: string;
+    slug: string;
+}
+
+export interface PublicEventAvailability {
+    alwaysAvailable?: boolean;
+    startDate?: string | null;
+    endDate?: string | null;
+    startTime?: string | null;
+    endTime?: string | null;
+    startsAt?: string | null;
+    endsAt?: string | null;
+    openingTime?: string | null;
+    closingTime?: string | null;
+}
+
+export interface PublicEventTypeRef {
+    id?: string;
+    name?: string;
+    slug?: string;
+}
+
+export interface PublicEventDetails {
+    eventType?: PublicEventTypeRef | string | null;
+    expectedAttendees?: number | null;
+    expectedNumber?: number | null;
+    startDate?: string | null;
+    endDate?: string | null;
+    startTime?: string | null;
+    endTime?: string | null;
+    fromDate?: string | null;
+    toDate?: string | null;
+    price?: string | number | null;
+}
+
+export interface PublicHospitalityEventItem {
+    id: string;
+    listingType: string;
+    hospitalityCategory?: PublicHospitalityCategory | null;
+    category: string;
+    name: string;
+    description: string;
+    city: string;
+    state?: DestinationState | null;
+    latitude?: number | null;
+    longitude?: number | null;
+    coverPhotoUrl?: string | null;
+    rating?: DestinationRating;
+    startingPrice?: string | number | null;
+    isFree?: boolean;
+    priceUnit?: string | null;
+    availability?: PublicEventAvailability | null;
+    details?: PublicEventDetails | null;
+    distanceKm?: number | null;
+    isFavorite?: boolean;
+    createdAt?: string;
+}
+
+export interface GetPublicEventsParams {
+    page?: number;
+    limit?: number;
+    subCategories?: string;
+    search?: string;
+}
+
+export interface GetFeaturedEventsParams {
+    limit?: number;
+    subCategories?: string;
+    search?: string;
+}
+
+export interface PublicEventsResponse {
+    success: boolean;
+    statusCode: number;
+    message: string;
+    data: PublicHospitalityEventItem[];
+    pagination?: DestinationPagination;
+    errors?: Record<string, string[] | string> | null;
+}
+
+export interface FeaturedEventsResponse {
+    success: boolean;
+    statusCode: number;
+    message: string;
+    data: PublicHospitalityEventItem[];
+    errors?: Record<string, string[] | string> | null;
 }

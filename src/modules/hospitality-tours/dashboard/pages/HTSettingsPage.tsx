@@ -6,6 +6,7 @@ import SupportTabView from '../../components/settings/SupportTabView';
 import UserManagementTabView from '../../components/settings/UserManagementTabView';
 import ActivityLogTabView from '../../components/settings/ActivityLogTabView';
 import NotificationsTabView from '../../components/settings/NotificationsTabView';
+import TransactionPinTabView from '../../components/settings/TransactionPinTabView';
 import AnalyticsTabView from '../../components/settings/AnalyticsTabView';
 
 export type SettingsTab =
@@ -13,6 +14,7 @@ export type SettingsTab =
     | 'support'
     | 'user-management'
     | 'notifications'
+    | 'transaction-pin'
     | 'activity-log'
     | 'analytics';
 
@@ -21,6 +23,7 @@ const SETTINGS_TABS: Array<{ key: SettingsTab; label: string }> = [
     { key: 'support', label: 'Support' },
     { key: 'user-management', label: 'User Management' },
     { key: 'notifications', label: 'Notifications' },
+    { key: 'transaction-pin', label: 'Transaction PIN' },
     { key: 'activity-log', label: 'Activity Log' },
     { key: 'analytics', label: 'Analytics' },
 ];
@@ -85,6 +88,7 @@ export default function HTSettingsPage() {
                 )}
                 {activeTab === 'user-management' && <UserManagementTabView />}
                 {activeTab === 'notifications' && <NotificationsTabView />}
+                {activeTab === 'transaction-pin' && <TransactionPinTabView />}
                 {activeTab === 'activity-log' && <ActivityLogTabView />}
                 {activeTab === 'analytics' && <AnalyticsTabView />}
             </div>

@@ -4,7 +4,6 @@ import Table, { type Column } from '@shared/components/Table/Table';
 import StatusBadge from '@shared/components/Tag/StatusBadge';
 import { showSuccessToast } from '@shared/components/Toast/Toast';
 import { BOOKING_FILTER_OPTIONS } from '@modules/hospitality-tours/data/filterOptions';
-import { bookings as initialBookings } from '@modules/hospitality-tours/data/mock';
 import HTEmptyState from '@modules/hospitality-tours/components/HTEmptyState';
 import HTBookingDetailsModal from '@modules/hospitality-tours/components/bookings/HTBookingDetailsModal';
 import HTCheckInGuestModal from '@modules/hospitality-tours/components/bookings/HTCheckInGuestModal';
@@ -18,7 +17,7 @@ import type { Booking } from '@modules/hospitality-tours/types';
 type ActiveBookingModal = 'none' | 'details' | 'check-in' | 'cancel';
 
 export default function HTBookingMgtPage() {
-    const [bookingsList, setBookingsList] = useState<Booking[]>(initialBookings);
+    const [bookingsList, setBookingsList] = useState<Booking[]>([]);
     const [search, setSearch] = useState('');
     const [filterStatus, setFilterStatus] = useState('all');
     const [selectedBookingId, setSelectedBookingId] = useState<string | null>(null);

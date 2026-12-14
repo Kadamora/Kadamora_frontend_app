@@ -7,6 +7,9 @@ export interface SignupPayload {
     password: string;
     isTermsAccepted: boolean;
     phoneNumber: string;
+    countryId: string;
+    stateId?: string;
+    city: string;
 }
 export interface SignupResponse {
     message?: string;

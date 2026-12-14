@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { HTListingFormProvider, type HTCategoryId } from './HTListingFlowContext';
+import { MAX_GALLERY_PHOTOS, MIN_GALLERY_PHOTOS } from './HTListingFlowTypes';
 import HTListingStepsSidebar, { type StepDef } from './HTListingStepsSidebar';
 import { useHTListingForm } from './useHTListingForm';
 import { useCreateDestinationListingMutation } from '../../api/destinations.api';
@@ -24,6 +25,7 @@ import RoomPricingStep from './steps/RoomPricingStep';
 import OperatingHoursStep from './steps/OperatingHoursStep';
 import TicketingStep from './steps/TicketingStep';
 import MediaGalleryStep from './steps/MediaGalleryStep';
+import PricingStep from './steps/PricingStep';
 
 // ─── Step definitions per category ───────────────────────────────────────────
 
@@ -41,17 +43,58 @@ const STEP_DESCRIPTIONS = {
 
 const STEPS_BY_CATEGORY: Record<HTCategoryId, StepDef[]> = {
     'cities-destinations': [
-        { id: 'basic_info', title: 'Basic Information', description: STEP_DESCRIPTIONS.basic_info },
-        { id: 'location_contact', title: 'Location & Contact', description: STEP_DESCRIPTIONS.location_contact },
-        { id: 'features_amenities', title: 'Features & Amenities', description: STEP_DESCRIPTIONS.features_amenities },
-        { id: 'media_gallery', title: 'Media & Gallery', description: STEP_DESCRIPTIONS.media_gallery },
+        {
+            id: 'basic_info',
+            title: 'Basic Information',
+            description: 'Add the name, category and a short description of your listing.',
+        },
+        {
+            id: 'location_contact',
+            title: 'Location & Contact',
+            description: 'Tell visitors where to find you and how to reach you: address, map pin, phone and email.',
+        },
+        {
+            id: 'features_amenities',
+            title: 'Features & Amenities',
+            description: 'Select the facilities, activities and services visitors can expect at this location.',
+        },
+        {
+            id: 'media_gallery',
+            title: 'Media & Gallery',
+            description: 'Upload a cover photo, gallery images and videos that show your listing at its best.',
+        },
+        {
+            id: 'pricing',
+            title: 'Pricing',
+            description: "Add pricing options with a name, price and a description of what's included.",
+        },
     ],
     'events-festivals': [
-        { id: 'basic_info', title: 'Basic Information', description: STEP_DESCRIPTIONS.basic_info },
-        { id: 'location_dates', title: 'Location & Dates', description: STEP_DESCRIPTIONS.location_dates },
-        { id: 'schedule', title: 'Schedule', description: STEP_DESCRIPTIONS.schedule },
-        { id: 'ticketing', title: 'Ticketing', description: STEP_DESCRIPTIONS.ticketing },
-        { id: 'media_gallery', title: 'Media', description: STEP_DESCRIPTIONS.media_gallery },
+        {
+            id: 'basic_info',
+            title: 'Event Details',
+            description: 'Add your event name, category and a short description.',
+        },
+        {
+            id: 'location_dates',
+            title: 'Location & Contact',
+            description: 'Set the venue, address, contact details, and dates your event will hold.',
+        },
+        {
+            id: 'schedule',
+            title: 'Schedule',
+            description: 'Break your event into days and activities so guests know what happens and when.',
+        },
+        {
+            id: 'media_gallery',
+            title: 'Media',
+            description: 'Upload a cover photo, gallery images and videos that showcase your event.',
+        },
+        {
+            id: 'ticketing',
+            title: 'Ticketing',
+            description: 'Set up ticket types, prices and available quantities, or mark the listing as free entry.',
+        },
     ],
     'parks-nature': [
         { id: 'basic_info', title: 'Basic Information', description: STEP_DESCRIPTIONS.basic_info },
@@ -61,24 +104,69 @@ const STEPS_BY_CATEGORY: Record<HTCategoryId, StepDef[]> = {
         { id: 'ticketing', title: 'Ticketing', description: STEP_DESCRIPTIONS.ticketing },
     ],
     'hotel-resorts': [
-        { id: 'basic_info', title: 'Basic Information', description: STEP_DESCRIPTIONS.basic_info },
-        { id: 'location_contact', title: 'Location & Contact', description: STEP_DESCRIPTIONS.location_contact },
-        { id: 'room_pricing', title: 'Room & Pricing / Amenities', description: STEP_DESCRIPTIONS.room_pricing },
-        { id: 'media_gallery', title: 'Media & Gallery', description: STEP_DESCRIPTIONS.media_gallery },
-        { id: 'operating_hours', title: 'Operating Hours & Policies', description: STEP_DESCRIPTIONS.operating_hours },
+        {
+            id: 'basic_info',
+            title: 'Basic Information',
+            description: 'Add the name, category and a short description of your listing.',
+        },
+        {
+            id: 'location_contact',
+            title: 'Location & Contact',
+            description: 'Tell visitors where to find you and how to reach you: address, map pin, phone and email.',
+        },
+        {
+            id: 'room_pricing',
+            title: 'Rooms & Amenities',
+            description: 'Add your room types, capacity and the amenities included with each stay.',
+        },
+        {
+            id: 'media_gallery',
+            title: 'Media & Gallery',
+            description: 'Upload a cover photo, gallery images and videos that show your listing at its best.',
+        },
+        {
+            id: 'operating_hours',
+            title: 'Operating Hours & Policies',
+            description: 'Set check-in and check-out times, opening hours, and cancellation and house rules.',
+        },
+        {
+            id: 'pricing',
+            title: 'Pricing',
+            description: "Add pricing options with a name, price and a description of what's included.",
+        },
     ],
     'arts-culture': [
-        { id: 'basic_info', title: 'Basic Information', description: STEP_DESCRIPTIONS.basic_info },
-        { id: 'location_contact', title: 'Location & Contact', description: STEP_DESCRIPTIONS.location_contact },
-        { id: 'features_amenities', title: 'Facilities & Amenities', description: STEP_DESCRIPTIONS.features_amenities },
-        { id: 'media_gallery', title: 'Media & Gallery', description: STEP_DESCRIPTIONS.media_gallery },
-        { id: 'ticketing', title: 'Ticketing', description: STEP_DESCRIPTIONS.ticketing },
+        {
+            id: 'basic_info',
+            title: 'Basic Information',
+            description: 'Add the name, category and a short description of your listing.',
+        },
+        {
+            id: 'location_contact',
+            title: 'Location & Contact',
+            description: 'Tell visitors where to find you and how to reach you: address, map pin, phone and email.',
+        },
+        {
+            id: 'features_amenities',
+            title: 'Features & Amenities',
+            description: 'Select the facilities, activities and services visitors can expect at this location.',
+        },
+        {
+            id: 'media_gallery',
+            title: 'Media & Gallery',
+            description: 'Upload a cover photo, gallery images and videos that show your listing at its best.',
+        },
+        {
+            id: 'ticketing',
+            title: 'Pricing',
+            description: "Add pricing options with a name, price and a description of what's included.",
+        },
     ],
 };
 
 const CATEGORY_TITLES: Record<HTCategoryId, string> = {
     'cities-destinations': 'Cities & Destinations',
-    'events-festivals': 'Events & Festivals',
+    'events-festivals': 'Festival',
     'parks-nature': 'Parks & Nature',
     'hotel-resorts': 'Hotel & Resorts',
     'arts-culture': 'Arts & Culture',
@@ -97,6 +185,7 @@ const StepPanel: React.FC<{ stepId: string }> = ({ stepId }) => {
         case 'operating_hours': return <OperatingHoursStep />;
         case 'ticketing': return <TicketingStep />;
         case 'media_gallery': return <MediaGalleryStep />;
+        case 'pricing': return <PricingStep />;
         default: return null;
     }
 };
@@ -159,10 +248,17 @@ const FlowContent: React.FC<{
             showErrorToast('Validation Error', 'Please upload a cover photo in Media & Gallery.');
             return;
         }
-        if (state.photoGallery.length < 15) {
+        if (state.photoGallery.length < MIN_GALLERY_PHOTOS) {
             showErrorToast(
                 'Validation Error',
-                `At least 15 gallery photos are required (currently ${state.photoGallery.length}).`
+                `At least ${MIN_GALLERY_PHOTOS} gallery photos are required (currently ${state.photoGallery.length}).`
+            );
+            return;
+        }
+        if (state.photoGallery.length > MAX_GALLERY_PHOTOS) {
+            showErrorToast(
+                'Validation Error',
+                `At most ${MAX_GALLERY_PHOTOS} gallery photos are allowed (currently ${state.photoGallery.length}).`
             );
             return;
         }
@@ -199,13 +295,23 @@ const FlowContent: React.FC<{
                     videoRes.data?.urls?.[0] || (videoRes as any)?.urls?.[0] || (videoRes as any)?.url;
             }
 
-            // 5. Construct payload matching Swagger specification
+            // 5. Construct payload matching Swagger specification (derive price from Pricing step options)
+            const pricingAmounts = state.pricingOptions
+                .map((opt) => Number(opt.price))
+                .filter((n) => Number.isFinite(n) && n >= 0);
+            const derivedPrice =
+                pricingAmounts.length > 0
+                    ? Math.min(...pricingAmounts)
+                    : state.price
+                        ? Number(state.price.replace(/[^0-9.]/g, ''))
+                        : undefined;
+
             const payload = {
                 name: state.name.trim(),
                 category: state.category || 'natural_landmark',
-                fromDate: state.fromDate || undefined,
-                toDate: state.toDate || undefined,
-                price: state.price ? Number(state.price.replace(/[^0-9.]/g, '')) : undefined,
+                fromDate: state.fromDate && state.toDate ? state.fromDate : undefined,
+                toDate: state.fromDate && state.toDate ? state.toDate : undefined,
+                price: derivedPrice,
                 expectedNumber: state.expectedNumber ? Number(state.expectedNumber) : undefined,
                 description: state.description.trim(),
                 tags: state.tags.length > 0 ? state.tags : undefined,
@@ -254,6 +360,10 @@ const FlowContent: React.FC<{
             showErrorToast('Validation Error', 'Please specify the start date and start time in Location & Dates.');
             return;
         }
+        if (!state.eventType?.trim()) {
+            showErrorToast('Validation Error', 'Please select an Event Type in Basic Information.');
+            return;
+        }
         if (!state.city.trim() || !state.address.trim()) {
             showErrorToast('Validation Error', 'Please specify the venue city and address in Location & Dates.');
             return;
@@ -266,10 +376,17 @@ const FlowContent: React.FC<{
             showErrorToast('Validation Error', 'Please upload a cover photo in Media.');
             return;
         }
-        if (state.photoGallery.length < 15) {
+        if (state.photoGallery.length < MIN_GALLERY_PHOTOS) {
             showErrorToast(
                 'Validation Error',
-                `At least 15 gallery photos are required (currently ${state.photoGallery.length}).`
+                `At least ${MIN_GALLERY_PHOTOS} gallery photos are required (currently ${state.photoGallery.length}).`
+            );
+            return;
+        }
+        if (state.photoGallery.length > MAX_GALLERY_PHOTOS) {
+            showErrorToast(
+                'Validation Error',
+                `At most ${MAX_GALLERY_PHOTOS} gallery photos are allowed (currently ${state.photoGallery.length}).`
             );
             return;
         }
@@ -309,8 +426,7 @@ const FlowContent: React.FC<{
             // 5. Construct payload matching Events & Festivals Swagger schema
             const payload: CreateEventPayload = {
                 name: state.name.trim(),
-                eventType: state.eventType || 'festival',
-                category: state.category || 'culture_heritage',
+                eventType: state.eventType || '',
                 description: state.description.trim(),
                 tags: state.tags.length > 0 ? state.tags : undefined,
                 postOnTimeline: state.postOnTimeline,
@@ -396,10 +512,17 @@ const FlowContent: React.FC<{
             showErrorToast('Validation Error', 'Please upload a cover photo in Media.');
             return;
         }
-        if (state.photoGallery.length < 15) {
+        if (state.photoGallery.length < MIN_GALLERY_PHOTOS) {
             showErrorToast(
                 'Validation Error',
-                `At least 15 gallery photos are required (currently ${state.photoGallery.length}).`
+                `At least ${MIN_GALLERY_PHOTOS} gallery photos are required (currently ${state.photoGallery.length}).`
+            );
+            return;
+        }
+        if (state.photoGallery.length > MAX_GALLERY_PHOTOS) {
+            showErrorToast(
+                'Validation Error',
+                `At most ${MAX_GALLERY_PHOTOS} gallery photos are allowed (currently ${state.photoGallery.length}).`
             );
             return;
         }
@@ -508,10 +631,17 @@ const FlowContent: React.FC<{
             showErrorToast('Validation Error', 'Please upload a cover photo in Media.');
             return;
         }
-        if (state.photoGallery.length < 15) {
+        if (state.photoGallery.length < MIN_GALLERY_PHOTOS) {
             showErrorToast(
                 'Validation Error',
-                `At least 15 gallery photos are required (currently ${state.photoGallery.length}).`
+                `At least ${MIN_GALLERY_PHOTOS} gallery photos are required (currently ${state.photoGallery.length}).`
+            );
+            return;
+        }
+        if (state.photoGallery.length > MAX_GALLERY_PHOTOS) {
+            showErrorToast(
+                'Validation Error',
+                `At most ${MAX_GALLERY_PHOTOS} gallery photos are allowed (currently ${state.photoGallery.length}).`
             );
             return;
         }
@@ -650,10 +780,17 @@ const FlowContent: React.FC<{
             showErrorToast('Validation Error', 'Please upload a cover photo in Media.');
             return;
         }
-        if (state.photoGallery.length < 15) {
+        if (state.photoGallery.length < MIN_GALLERY_PHOTOS) {
             showErrorToast(
                 'Validation Error',
-                `At least 15 gallery photos are required (currently ${state.photoGallery.length}).`
+                `At least ${MIN_GALLERY_PHOTOS} gallery photos are required (currently ${state.photoGallery.length}).`
+            );
+            return;
+        }
+        if (state.photoGallery.length > MAX_GALLERY_PHOTOS) {
+            showErrorToast(
+                'Validation Error',
+                `At most ${MAX_GALLERY_PHOTOS} gallery photos are allowed (currently ${state.photoGallery.length}).`
             );
             return;
         }

@@ -7,19 +7,65 @@ import { useSignupMutation, type SignupPayload } from '@shared/api/auth.api';
 import PhoneNumberInput from '@shared/components/Forms/PhoneNumberInput';
 import Checkbox from '@shared/components/Forms/Checkbox';
 import Input from '@shared/components/Forms/Input';
+import LocationFields, {
+    type LocationFieldsValue,
+} from '@shared/components/Forms/LocationFields';
+import { useLocationOptions } from '@shared/hooks/useLocationOptions';
+
+interface ApiErrorShape {
+    data?: {
+        message?: string;
+        errors?: Record<string, string[] | string>;
+    };
+    message?: string;
+}
 
 export default function Signup() {
     const [showPassword, setShowPassword] = useState(false);
     const [phone, setPhone] = useState('');
+    const [location, setLocation] = useState<LocationFieldsValue>({
+        countryId: '',
+        stateId: '',
+        city: '',
+    });
     const [isSubmitting, setIsSubmitting] = useState(false);
     const [errorMessage, setErrorMessage] = useState<string | null>(null);
     const navigate = useNavigate();
     const [triggerSignup] = useSignupMutation();
+    const { hasStates, isLoadingStates } = useLocationOptions(location.countryId);
 
     const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
         e.preventDefault();
         const form = e.currentTarget;
         const formData = new FormData(form);
+
+        const trimmedPhone = phone.trim();
+        const trimmedCity = location.city.trim();
+
+        if (!trimmedPhone) {
+            setErrorMessage('Phone number is required.');
+            return;
+        }
+
+        if (!location.countryId) {
+            setErrorMessage('Please select your country.');
+            return;
+        }
+
+        if (isLoadingStates) {
+            setErrorMessage('Please wait for states to finish loading.');
+            return;
+        }
+
+        if (hasStates && !location.stateId) {
+            setErrorMessage('Please select your state or province.');
+            return;
+        }
+
+        if (!trimmedCity) {
+            setErrorMessage('Please enter your city.');
+            return;
+        }
 
         const payload: SignupPayload = {
             email: String(formData.get('email') ?? '')
@@ -29,13 +75,11 @@ export default function Signup() {
             lastName: String(formData.get('lastName') ?? '').trim(),
             password: String(formData.get('password') ?? ''),
             isTermsAccepted: Boolean(formData.get('terms')),
-            phoneNumber: phone.trim(),
+            phoneNumber: trimmedPhone,
+            countryId: location.countryId,
+            ...(location.stateId ? { stateId: location.stateId } : {}),
+            city: trimmedCity,
         };
-
-        if (!payload.phoneNumber) {
-            setErrorMessage('Phone number is required.');
-            return;
-        }
 
         setErrorMessage(null);
         setIsSubmitting(true);
@@ -49,25 +93,24 @@ export default function Signup() {
                     message: serverMessage,
                 },
             });
-        } catch (err: any) {
+        } catch (err: unknown) {
             let msg = 'Something went wrong. Please try again later.';
-            const errorResponse = err?.data || err;
+            const typedErr = err as ApiErrorShape | undefined;
+            const errorResponse = typedErr?.data || typedErr;
 
-            if (errorResponse) {
-                if (errorResponse.errors) {
-                    const errorKeys = Object.keys(errorResponse.errors);
-                    if (errorKeys.length > 0) {
-                        const firstKey = errorKeys[0];
-                        const firstError = errorResponse.errors[firstKey];
-                        if (Array.isArray(firstError) && firstError.length > 0) {
-                            msg = firstError[0];
-                        } else if (typeof firstError === 'string') {
-                            msg = firstError;
-                        }
+            if (errorResponse && 'errors' in errorResponse && errorResponse.errors) {
+                const errorKeys = Object.keys(errorResponse.errors);
+                if (errorKeys.length > 0) {
+                    const firstKey = errorKeys[0];
+                    const firstError = errorResponse.errors[firstKey];
+                    if (Array.isArray(firstError) && firstError.length > 0) {
+                        msg = firstError[0];
+                    } else if (typeof firstError === 'string') {
+                        msg = firstError;
                     }
-                } else if (errorResponse.message) {
-                    msg = errorResponse.message;
                 }
+            } else if (errorResponse?.message) {
+                msg = errorResponse.message;
             }
             setErrorMessage(msg);
         } finally {
@@ -129,6 +172,9 @@ export default function Signup() {
 
                     {/* Phone number */}
                     <PhoneNumberInput title="Phone Number" value={phone} onChange={setPhone} required />
+
+                    {/* Location: Country, State/Province & City */}
+                    <LocationFields value={location} onChange={setLocation} disabled={isSubmitting} required />
 
                     {/* Password */}
                     <div className="relative">

@@ -232,8 +232,8 @@ export default function HTCategoryDetailPage() {
     );
 
     const actionButtonLabel =
-        category.title === 'Events & Festivals'
-            ? 'List Event & Festival'
+        category.title === 'Festival'
+            ? 'Create Event'
             : `List ${category.title}`;
 
     const validCategoryId = isValidCategoryId(categoryId) ? categoryId : 'cities-destinations';

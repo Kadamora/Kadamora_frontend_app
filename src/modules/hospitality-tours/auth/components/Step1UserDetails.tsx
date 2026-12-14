@@ -3,6 +3,8 @@ import { IoEye } from 'react-icons/io5';
 import { IoIosEyeOff } from 'react-icons/io';
 import Input from '@shared/components/Forms/Input';
 import PhoneNumberInput from '@shared/components/Forms/PhoneNumberInput';
+import LocationFields from '@shared/components/Forms/LocationFields';
+import { useLocationOptions } from '@shared/hooks/useLocationOptions';
 import StepProgressIndicator from './StepProgressIndicator';
 
 export interface UserDetailsFormData {
@@ -10,6 +12,9 @@ export interface UserDetailsFormData {
     lastName: string;
     email: string;
     phoneNumber: string;
+    countryId: string;
+    stateId: string;
+    city: string;
     password: string;
 }
 
@@ -17,23 +22,26 @@ export interface Step1UserDetailsProps {
     initialData: UserDetailsFormData;
     onSubmit: (data: UserDetailsFormData) => void;
     loginUrl?: string;
+    isSubmitting?: boolean;
 }
 
 export default function Step1UserDetails({
     initialData,
     onSubmit,
     loginUrl = "/hospitality-tours/auth/login",
+    isSubmitting = false,
 }: Step1UserDetailsProps) {
     const [formData, setFormData] = useState<UserDetailsFormData>(initialData);
     const [showPassword, setShowPassword] = useState(false);
     const [errorMessage, setErrorMessage] = useState<string | null>(null);
+    const { hasStates, isLoadingStates } = useLocationOptions(formData.countryId);
 
     const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-        setFormData({ ...formData, [e.target.name]: e.target.value });
+        setFormData((prev) => ({ ...prev, [e.target.name]: e.target.value }));
     };
 
     const handlePhoneChange = (phone: string) => {
-        setFormData({ ...formData, phoneNumber: phone });
+        setFormData((prev) => ({ ...prev, phoneNumber: phone }));
     };
 
     const handleSubmit = (e: React.FormEvent) => {
@@ -54,13 +62,40 @@ export default function Step1UserDetails({
             return;
         }
 
+        if (!formData.countryId) {
+            setErrorMessage('Please select your country.');
+            return;
+        }
+
+        if (isLoadingStates) {
+            setErrorMessage('Please wait for states to finish loading.');
+            return;
+        }
+
+        if (hasStates && !formData.stateId) {
+            setErrorMessage('Please select your state or province.');
+            return;
+        }
+
+        if (!formData.city.trim()) {
+            setErrorMessage('Please enter your city.');
+            return;
+        }
+
         if (!formData.password || formData.password.length < 6) {
             setErrorMessage('Password must be at least 6 characters.');
             return;
         }
 
         setErrorMessage(null);
-        onSubmit(formData);
+        onSubmit({
+            ...formData,
+            firstName: formData.firstName.trim(),
+            lastName: formData.lastName.trim(),
+            email: formData.email.trim().toLowerCase(),
+            phoneNumber: formData.phoneNumber.trim(),
+            city: formData.city.trim(),
+        });
     };
 
     return (
@@ -130,6 +165,25 @@ export default function Step1UserDetails({
                     required
                 />
 
+                {/* Location: Country, State/Province & City */}
+                <LocationFields
+                    value={{
+                        countryId: formData.countryId,
+                        stateId: formData.stateId,
+                        city: formData.city,
+                    }}
+                    onChange={(next) =>
+                        setFormData((prev) => ({
+                            ...prev,
+                            countryId: next.countryId,
+                            stateId: next.stateId,
+                            city: next.city,
+                        }))
+                    }
+                    disabled={isSubmitting}
+                    required
+                />
+
                 {/* Password */}
                 <div>
                     <label htmlFor="password" className="block mb-1 text-secondary font-semibold text-[15px]">
@@ -162,9 +216,10 @@ export default function Step1UserDetails({
                 {/* Register Button */}
                 <button
                     type="submit"
-                    className="w-full bg-[#002D62] text-white py-3.5 rounded-xl font-medium hover:bg-[#002550] transition-colors shadow-sm mt-2"
+                    disabled={isSubmitting}
+                    className="w-full bg-[#002D62] text-white py-3.5 rounded-xl font-medium hover:bg-[#002550] transition-colors shadow-sm mt-2 disabled:opacity-60 disabled:cursor-not-allowed cursor-pointer"
                 >
-                    Register
+                    {isSubmitting ? 'Registering...' : 'Register'}
                 </button>
 
                 {/* OR Divider */}

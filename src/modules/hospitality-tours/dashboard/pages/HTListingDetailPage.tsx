@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useParams, useNavigate } from 'react-router';
 import { useBreadcrumbs } from '@shared/context/BreadcrumbContext';
 import { CATEGORY_DETAILS } from '@modules/hospitality-tours/data/categoryData';
@@ -54,6 +54,17 @@ export default function HTListingDetailPage() {
     const isParksNature = categoryId === 'parks-nature';
     const isHotelResorts = categoryId === 'hotel-resorts';
     const isArtsCulture = categoryId === 'arts-culture';
+
+    // Track current timestamp via state + interval so render stays pure and countdown updates live
+    const [now, setNow] = useState<number>(() => Date.now());
+
+    useEffect(() => {
+        if (!isEventsFestivals) return;
+        const intervalId = window.setInterval(() => {
+            setNow(Date.now());
+        }, 60_000);
+        return () => window.clearInterval(intervalId);
+    }, [isEventsFestivals]);
 
     // 1. Live queries for Destinations
     const {
@@ -252,7 +263,7 @@ export default function HTListingDetailPage() {
         // Countdown timer if in future
         let countdown: CountdownTimerData | undefined;
         const eventTime = ev.startsAt ? new Date(ev.startsAt).getTime() : new Date(`${ev.startDate}T${ev.startTime}`).getTime();
-        const diff = eventTime - Date.now();
+        const diff = eventTime - now;
         if (diff > 0) {
             countdown = {
                 days: Math.floor(diff / (1000 * 60 * 60 * 24)),
@@ -310,7 +321,7 @@ export default function HTListingDetailPage() {
             title: ev.name,
             heroTitle: ev.name,
             categoryId: 'events-festivals',
-            categoryTitle: 'Events & Festivals',
+            categoryTitle: 'Festival',
             description: ev.description,
             coverImage: ev.coverPhotoUrl || '/assets/images/ht_hero_slide_2.png',
             metadata,
@@ -337,7 +348,7 @@ export default function HTListingDetailPage() {
             sidebarTitle: 'Ticket Types',
             pricingCard,
         };
-    }, [eventResponse, eventReviewsResponse]);
+    }, [eventResponse, eventReviewsResponse, now]);
 
     // Format park backend response into standard UI format
     const liveParkData = useMemo<ListingDetailData | null>(() => {

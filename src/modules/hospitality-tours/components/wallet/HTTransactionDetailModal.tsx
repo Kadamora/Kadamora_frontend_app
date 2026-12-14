@@ -74,17 +74,17 @@ export default function HTTransactionDetailModal({
     const receiptNumber = `AVY9NMSO-${transaction.id.slice(-4).toUpperCase()}`;
     const referenceCode = `TRF${transaction.id.replace(/\D/g, '').padEnd(14, '5065').slice(0, 14)}`;
 
-    const fromName = business?.businessName || 'Royal Event';
-    const fromAddress = business?.address || '5th floor, City mall, Ikeja';
-    const fromState = business?.state?.name ? `${business.state.name}, Nigeria` : 'Lagos, Nigeria';
-    const fromPhone = business?.businessPhoneNumber || '+234810192880';
+    const fromName = business?.businessName || 'Kadamora Business';
+    const fromAddress = business?.address || '—';
+    const fromState = business?.state?.name ? `${business.state.name}, Nigeria` : 'Nigeria';
+    const fromPhone = business?.businessPhoneNumber || '—';
 
     const billToName =
-        `${account?.firstName ?? ''} ${account?.lastName ?? ''}`.trim() || 'Edward Frank';
-    const billToEmail = account?.email || 'Edwardfrank@gmail.com';
+        `${account?.firstName ?? ''} ${account?.lastName ?? ''}`.trim() || 'Account Holder';
+    const billToEmail = account?.email || '—';
 
     const itemTitle = isDeposit
-        ? 'VVIP Ticket Fee for Ojude Oba 2025'
+        ? 'Wallet Deposit'
         : 'Wallet Withdrawal to Payout Bank';
     const paymentMethod = isDeposit ? 'Card Payment' : 'Bank Transfer';
 

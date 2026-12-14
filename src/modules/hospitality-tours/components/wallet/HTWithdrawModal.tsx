@@ -38,7 +38,7 @@ const FALLBACK_BANKS: Array<{ label: string; value: string }> = [
 export default function HTWithdrawModal({
     isOpen,
     onClose,
-    currentBalance = 98370.8,
+    currentBalance = 0,
     onSuccessWithdraw,
 }: HTWithdrawModalProps) {
     const [step, setStep] = useState<WithdrawStep>('form');

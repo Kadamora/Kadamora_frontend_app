@@ -1,5 +1,4 @@
 import { useState } from 'react';
-import { transactions as mockTransactions } from '../../data/mock';
 import type { Transaction } from '../../types';
 import HTPaymentOverviewCard from '@modules/hospitality-tours/components/wallet/HTPaymentOverviewCard';
 import HTTransactionHistoryTable from '@modules/hospitality-tours/components/wallet/HTTransactionHistoryTable';
@@ -8,8 +7,15 @@ import HTWithdrawModal from '@modules/hospitality-tours/components/wallet/HTWith
 import HTTransactionDetailModal from '@modules/hospitality-tours/components/wallet/HTTransactionDetailModal';
 
 export default function HTWalletPage() {
-    const [balance, setBalance] = useState(98370.80);
-    const [transactionsList, setTransactionsList] = useState<Transaction[]>(mockTransactions);
+    const [balance, setBalance] = useState(0);
+    const [transactionsList, setTransactionsList] = useState<Transaction[]>([]);
+    const [todayLabel] = useState(() =>
+        new Date().toLocaleDateString('en-US', {
+            month: 'long',
+            day: 'numeric',
+            year: 'numeric',
+        }),
+    );
 
     // Modal states
     const [isTopUpOpen, setIsTopUpOpen] = useState(false);
@@ -54,7 +60,7 @@ export default function HTWalletPage() {
             <div>
                 <h1 className="text-2xl font-bold text-[#002E62]">Wallet</h1>
                 <p className="text-sm text-[#52525B] mt-1">
-                    Choose the type of listing you want to create on Kadamora and start reaching thousands of travelers
+                    Manage your wallet balance, withdrawals, and transaction history.
                 </p>
             </div>
 
@@ -62,9 +68,10 @@ export default function HTWalletPage() {
             <HTPaymentOverviewCard
                 balance={balance}
                 currency="NGN"
-                trendAmount={347.32}
-                trendPercent={6.3}
-                dateLabel="July 10, 2025"
+                trendAmount={0}
+                trendPercent={0}
+                hasActivity={transactionsList.length > 0}
+                dateLabel={todayLabel}
                 onDepositClick={() => setIsTopUpOpen(true)}
                 onWithdrawClick={() => setIsWithdrawOpen(true)}
             />

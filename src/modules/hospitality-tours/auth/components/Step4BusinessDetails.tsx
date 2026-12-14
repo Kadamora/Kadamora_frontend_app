@@ -188,8 +188,6 @@ export default function Step4BusinessDetails({
                     value={formData.stateId}
                     onChange={handleStateChange}
                     disabled={isStatesLoading}
-                    searchable
-                    searchPlaceholder="Search Nigerian state..."
                     required
                 />
 

@@ -21,7 +21,7 @@ const LISTING_CATEGORIES: ListingCategoryItem[] = [
     },
     {
         id: 'events-festivals',
-        title: 'Events & Festivals',
+        title: 'Festival',
         description: 'List cultural festivals, concerts, and special events',
         accent: 'blue',
         iconSrc: '/assets/icons/listing2.svg',

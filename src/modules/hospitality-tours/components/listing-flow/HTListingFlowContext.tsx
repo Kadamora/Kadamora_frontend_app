@@ -5,6 +5,7 @@ import type {
     ScheduleItem,
     TicketType,
     RoomType,
+    PricingOption,
     GalleryItem,
 } from './HTListingFlowTypes';
 import { HTListingFormContext, type HTListingFormContextValue } from './useHTListingForm';
@@ -17,12 +18,13 @@ export type {
     ScheduleItem,
     RoomType,
     TicketType,
+    PricingOption,
     GalleryItem,
 } from './HTListingFlowTypes';
 
 const createInitialState = (): HTListingFormState => ({
     name: '',
-    eventType: 'festival',
+    eventType: '',
     category: '',
     expectedAttendees: '',
     videoTourUrl: '',
@@ -64,6 +66,7 @@ const createInitialState = (): HTListingFormState => ({
     ticketTypes: [],
     ticketingPlatform: '',
     bookingLink: '',
+    pricingOptions: [],
     openingTime: '',
     closingTime: '',
     coverPhoto: null,
@@ -129,6 +132,13 @@ export const HTListingFormProvider: React.FC<ProviderProps> = ({ categoryId, chi
         }));
     }, []);
 
+    const updateScheduleItem = useCallback((id: string, updates: Partial<ScheduleItem>) => {
+        setFormState((prev) => ({
+            ...prev,
+            scheduleItems: prev.scheduleItems.map((s) => (s.id === id ? { ...s, ...updates } : s)),
+        }));
+    }, []);
+
     const removeScheduleItem = useCallback((id: string) => {
         setFormState((prev) => ({
             ...prev,
@@ -164,10 +174,38 @@ export const HTListingFormProvider: React.FC<ProviderProps> = ({ categoryId, chi
         }));
     }, []);
 
+    const updateRoomType = useCallback((id: string, updates: Partial<RoomType>) => {
+        setFormState((prev) => ({
+            ...prev,
+            roomTypes: prev.roomTypes.map((r) => (r.id === id ? { ...r, ...updates } : r)),
+        }));
+    }, []);
+
     const removeRoomType = useCallback((id: string) => {
         setFormState((prev) => ({
             ...prev,
             roomTypes: prev.roomTypes.filter((r) => r.id !== id),
+        }));
+    }, []);
+
+    const addPricingOption = useCallback((option: Omit<PricingOption, 'id'>) => {
+        setFormState((prev) => ({
+            ...prev,
+            pricingOptions: [...prev.pricingOptions, { ...option, id: crypto.randomUUID() }],
+        }));
+    }, []);
+
+    const updatePricingOption = useCallback((id: string, updates: Partial<PricingOption>) => {
+        setFormState((prev) => ({
+            ...prev,
+            pricingOptions: prev.pricingOptions.map((p) => (p.id === id ? { ...p, ...updates } : p)),
+        }));
+    }, []);
+
+    const removePricingOption = useCallback((id: string) => {
+        setFormState((prev) => ({
+            ...prev,
+            pricingOptions: prev.pricingOptions.filter((p) => p.id !== id),
         }));
     }, []);
 
@@ -240,12 +278,17 @@ export const HTListingFormProvider: React.FC<ProviderProps> = ({ categoryId, chi
             toggleAmenity,
             addCustomAmenity,
             addScheduleItem,
+            updateScheduleItem,
             removeScheduleItem,
             addTicketType,
             removeTicketType,
             updateTicketType,
             addRoomType,
+            updateRoomType,
             removeRoomType,
+            addPricingOption,
+            updatePricingOption,
+            removePricingOption,
             setCoverPhoto,
             addGalleryPhotos,
             removeGalleryPhoto,
@@ -254,8 +297,10 @@ export const HTListingFormProvider: React.FC<ProviderProps> = ({ categoryId, chi
         }),
         [
             categoryId, formState, updateField, addTag, removeTag,
-            toggleAmenity, addCustomAmenity, addScheduleItem, removeScheduleItem,
-            addTicketType, removeTicketType, updateTicketType, addRoomType, removeRoomType,
+            toggleAmenity, addCustomAmenity, addScheduleItem, updateScheduleItem, removeScheduleItem,
+            addTicketType, removeTicketType, updateTicketType,
+            addRoomType, updateRoomType, removeRoomType,
+            addPricingOption, updatePricingOption, removePricingOption,
             setCoverPhoto, addGalleryPhotos, removeGalleryPhoto, setPromotionalVideo, resetForm,
         ],
     );

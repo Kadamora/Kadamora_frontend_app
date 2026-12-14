@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { useNavigate } from 'react-router';
 import { FiMoreHorizontal, FiMapPin, FiCalendar, FiClock } from 'react-icons/fi';
 import { FaStar } from 'react-icons/fa';
@@ -68,8 +69,23 @@ function formatPrice(val?: string | number | null): string {
 
 export default function HTItemCard({ item, categoryId, onClick }: HTItemCardProps) {
     const navigate = useNavigate();
+    const [mountTime] = useState(() => Date.now());
 
     const isLive = isLiveItem(item);
+
+    const eventItem = isLive && 'startDate' in item ? (item as EventListItem) : null;
+    const eventTypeBadge = eventItem
+        ? typeof eventItem.eventType === 'object' && eventItem.eventType !== null
+            ? eventItem.eventType.name
+            : typeof eventItem.eventType === 'string' && eventItem.eventType.trim()
+                ? eventItem.eventType.replace(/[_-]+/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase())
+                : null
+        : null;
+
+    const eventEndMoment = eventItem ? eventItem.endsAt || eventItem.startsAt : null;
+    const isEventEnded = Boolean(
+        eventEndMoment && !Number.isNaN(new Date(eventEndMoment).getTime()) && new Date(eventEndMoment).getTime() < mountTime,
+    );
 
     const title = isLive ? item.name : item.title;
     const image = isLive ? (item.coverPhotoUrl || '/assets/images/ht_hero_slide_1.png') : item.image;
@@ -133,6 +149,22 @@ export default function HTItemCard({ item, categoryId, onClick }: HTItemCardProp
                     }}
                     className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
                 />
+
+                {(eventTypeBadge || isEventEnded) && (
+                    <div className="absolute top-3 left-3 flex flex-wrap items-center gap-1.5">
+                        {isEventEnded && (
+                            <span className="px-2.5 py-0.5 rounded-full bg-slate-900/80 text-white text-[11px] font-semibold backdrop-blur-xs">
+                                Ended
+                            </span>
+                        )}
+                        {eventTypeBadge && (
+                            <span className="px-2.5 py-0.5 rounded-full bg-[#359F6A]/90 text-white text-[11px] font-medium backdrop-blur-xs">
+                                {eventTypeBadge}
+                            </span>
+                        )}
+                    </div>
+                )}
+
                 <button
                     type="button"
                     onClick={(e) => {

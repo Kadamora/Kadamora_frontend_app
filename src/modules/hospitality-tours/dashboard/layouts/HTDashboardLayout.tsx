@@ -199,7 +199,7 @@ export default function HTDashboardLayout() {
     const handleSignOutConfirm = useCallback(() => {
         setSignOutModalOpen(false);
         dispatch(logout());
-        navigate('/hospitality-tours/auth/login', { replace: true });
+        navigate('/auth/login', { replace: true });
     }, [dispatch, navigate]);
 
     const handleCancelBusinessOnboarding = useCallback(() => {

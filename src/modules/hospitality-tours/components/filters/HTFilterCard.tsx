@@ -13,10 +13,10 @@ export default function HTFilterCard({
 }: HTFilterCardProps) {
     return (
         <section
-            className={`overflow-hidden rounded-xl border border-[#CFE2FF] bg-white ${className}`}
+            className={`rounded-xl border border-[#CFE2FF] bg-white ${className}`}
         >
             {/* Card Header */}
-            <div className="flex min-h-[40px] items-center bg-[#F3F4F9] px-3.5">
+            <div className="flex min-h-[40px] items-center rounded-t-[11px] bg-[#F3F4F9] px-3.5">
                 <h3 className="text-[12px] font-semibold leading-none text-[#091E42]">
                     {title}
                 </h3>
