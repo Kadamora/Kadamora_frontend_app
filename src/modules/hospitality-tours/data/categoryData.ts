@@ -43,9 +43,9 @@ export const CATEGORY_DETAILS: Record<string, ListingCategoryDetail> = {
     },
     'events-festivals': {
         id: 'events-festivals',
-        title: 'Events & Festivals',
+        title: 'Festival',
         description: 'List cultural festivals, concerts, and special events',
-        subtitle: 'Choose the type of listing you want to create on Kadamora and start reacing thousands of travelers',
+        subtitle: 'Choose the type of listing you want to create on Kadamora and start reaching thousands of travelers',
         accent: 'blue',
         iconSrc: '/assets/icons/listing2.svg',
         examples: ['Ojude Oba', 'Calabar Carnival', 'Detty December', 'Durbar Festival'],
@@ -55,7 +55,7 @@ export const CATEGORY_DETAILS: Record<string, ListingCategoryDetail> = {
             'Live streaming',
             'Attendee management',
         ],
-        buttonLabel: 'List Events & Festivals',
+        buttonLabel: 'List Festival',
         items: [
             {
                 id: 'ojude-oba-festival',

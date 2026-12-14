@@ -1,134 +1,426 @@
-import { useState, useMemo } from 'react';
-import { Link, useSearchParams } from 'react-router';
-import { FiSearch } from 'react-icons/fi';
+import { useEffect, useMemo, useState } from 'react';
+import { Link, useNavigate, useSearchParams } from 'react-router';
+import { FiLock, FiSearch, FiX } from 'react-icons/fi';
+import { ChevronRight } from 'lucide-react';
+import { useAppSelector } from '@store/hooks';
 import SEO from '@shared/components/SEO/SEO';
 import LandingPageContainer from '@shared/layouts/LandingLayout/LandingPageContainer';
+import EmptyState from '@shared/components/Feedback/EmptyState';
+import ErrorState from '@shared/components/Feedback/ErrorState';
 import Assistance from '@modules/real-estate/landing/Home/components/Assistance';
-import HTFilterSidebar from '../components/filters/HTFilterSidebar';
+import HTFilterSidebar, {
+    type ExploreSidebarFilters,
+} from '../components/filters/HTFilterSidebar';
 import HTDestinationCard from '../components/cards/HTDestinationCard';
-import { HT_NAV_LINKS, HT_EXPLORE_LISTINGS } from '../data/hospitalityLandingData';
-import { ChevronRight } from 'lucide-react';
+import HTEmptyState from '../components/HTEmptyState';
+import { HT_NAV_LINKS } from '../data/hospitalityLandingData';
+import {
+    useGetExploreCategoriesQuery,
+    useGetExploreListingsQuery,
+} from '../api/explore.api';
+import type { ExploreSortOption } from '../types/explore.types';
+import { mapExploreCardToDestinationItem } from '../utils/exploreMappers';
+
+const EXPLORE_PAGE_LIMIT = 12;
+
+const SORT_OPTIONS: Array<{ label: string; value: ExploreSortOption }> = [
+    { label: 'Recommended', value: 'recommended' },
+    { label: 'Soonest', value: 'soonest' },
+    { label: 'Newest', value: 'newest' },
+    { label: 'Top Rated', value: 'rating' },
+    { label: 'Price: Low to High', value: 'price_asc' },
+    { label: 'Price: High to Low', value: 'price_desc' },
+];
+
+const LEGACY_CATEGORY_ALIASES: Record<string, string> = {
+    festivals: 'festival',
+    events: 'festival',
+    destinations: 'destination',
+    parks: 'park',
+    resorts: 'hotel',
+    hotels: 'hotel',
+    culture: 'arts-culture',
+    arts: 'arts-culture',
+};
+
+function normalizeCategorySlug(raw: string | null): string {
+    if (!raw) return 'all';
+    const lower = raw.trim().toLowerCase();
+    return LEGACY_CATEGORY_ALIASES[lower] || lower || 'all';
+}
+
+const DEFAULT_FILTERS: ExploreSidebarFilters = {
+    category: 'all',
+    subCategories: [],
+    stateId: '',
+    minPrice: undefined,
+    maxPrice: undefined,
+    startDate: '',
+    endDate: '',
+    minRating: undefined,
+};
+
+function ExploreCardSkeleton() {
+    return (
+        <div className="bg-white border border-[#CCE3FD] rounded-lg overflow-hidden animate-pulse">
+            <div className="h-36 w-full bg-slate-200" />
+            <div className="p-4 space-y-2.5">
+                <div className="h-4 w-3/4 bg-slate-200 rounded" />
+                <div className="h-3 w-1/2 bg-slate-100 rounded" />
+                <div className="h-3 w-full bg-slate-100 rounded" />
+                <div className="h-3 w-2/5 bg-slate-100 rounded" />
+                <div className="flex items-center justify-between pt-3">
+                    <div className="h-3 w-16 bg-slate-200 rounded" />
+                    <div className="h-3 w-20 bg-slate-200 rounded" />
+                </div>
+            </div>
+        </div>
+    );
+}
 
 export default function HTExplorePage() {
+    const navigate = useNavigate();
     const [searchParams] = useSearchParams();
-    const initialCategory = searchParams.get('category') || 'all';
+    const isAuthenticated = useAppSelector((s) => Boolean(s.auth.accessToken));
 
-    const [selectedCategory, setSelectedCategory] = useState(initialCategory);
-    const [searchTerm, setSearchTerm] = useState('');
-    const [filters, setFilters] = useState<{
-        location?: string;
-        minPrice?: string;
-        maxPrice?: string;
-        startDate?: string;
-        endDate?: string;
-    }>({});
+    const [filters, setFilters] = useState<ExploreSidebarFilters>(() => ({
+        ...DEFAULT_FILTERS,
+        category: normalizeCategorySlug(searchParams.get('category') || searchParams.get('categories')),
+    }));
+    const [sidebarResetKey, setSidebarResetKey] = useState(0);
+    const [searchInput, setSearchInput] = useState(() => searchParams.get('search') || '');
+    const [debouncedSearch, setDebouncedSearch] = useState(() =>
+        (searchParams.get('search') || '').trim(),
+    );
+    const [sort, setSort] = useState<ExploreSortOption>('recommended');
+    const [page, setPage] = useState(1);
 
-    const filteredItems = useMemo(() => {
-        return HT_EXPLORE_LISTINGS.filter((item) => {
-            const matchesSearch =
-                item.title.toLowerCase().includes(searchTerm.toLowerCase()) ||
-                item.location.toLowerCase().includes(searchTerm.toLowerCase()) ||
-                item.description.toLowerCase().includes(searchTerm.toLowerCase());
+    useEffect(() => {
+        const timer = window.setTimeout(() => {
+            setDebouncedSearch(searchInput.trim());
+            setPage(1);
+        }, 300);
 
-            const matchesCategory =
-                selectedCategory === 'all' ||
-                item.categoryBadge?.toLowerCase().includes(selectedCategory.toLowerCase()) ||
-                (selectedCategory === 'festival' && item.title.toLowerCase().includes('festival')) ||
-                (selectedCategory === 'resorts' && item.categoryBadge === 'Resorts');
+        return () => window.clearTimeout(timer);
+    }, [searchInput]);
 
-            const matchesLocation =
-                !filters.location ||
-                filters.location === 'all' ||
-                item.location.toLowerCase().includes(filters.location.toLowerCase());
+    const sharedFilterParams = useMemo(
+        () => ({
+            search: debouncedSearch.length >= 2 ? debouncedSearch : undefined,
+            stateId: filters.stateId || undefined,
+            minPrice: filters.minPrice,
+            maxPrice: filters.maxPrice,
+            startDate: filters.startDate || undefined,
+            endDate: filters.endDate || undefined,
+            minRating: filters.minRating,
+        }),
+        [debouncedSearch, filters],
+    );
 
-            return matchesSearch && matchesCategory && matchesLocation;
-        });
-    }, [searchTerm, selectedCategory, filters]);
+    // 1. Live categories, counts & admin-managed sub-categories
+    const {
+        data: categoriesResponse,
+        isLoading: isLoadingCategories,
+    } = useGetExploreCategoriesQuery(sharedFilterParams, {
+        skip: !isAuthenticated,
+    });
+
+    // 2. Unified Explore listings (all 5 listing types)
+    const {
+        data: listingsResponse,
+        isLoading: isLoadingListings,
+        isFetching: isFetchingListings,
+        isError: isListingsError,
+        refetch: refetchListings,
+    } = useGetExploreListingsQuery(
+        {
+            ...sharedFilterParams,
+            page,
+            limit: EXPLORE_PAGE_LIMIT,
+            categories: filters.category === 'all' ? undefined : filters.category,
+            subCategories:
+                filters.category !== 'all' && filters.subCategories.length > 0
+                    ? filters.subCategories.join(',')
+                    : undefined,
+            sort,
+        },
+        {
+            skip: !isAuthenticated,
+        },
+    );
+
+    const categories = useMemo(
+        () => categoriesResponse?.data ?? [],
+        [categoriesResponse],
+    );
+
+    const mappedCards = useMemo(
+        () => (listingsResponse?.data ?? []).map(mapExploreCardToDestinationItem),
+        [listingsResponse],
+    );
+
+    const pagination = listingsResponse?.pagination;
+
+    const handleFiltersChange = (nextFilters: ExploreSidebarFilters) => {
+        setFilters(nextFilters);
+        setPage(1);
+    };
+
+    const handleResetAll = () => {
+        setFilters(DEFAULT_FILTERS);
+        setSearchInput('');
+        setDebouncedSearch('');
+        setSort('recommended');
+        setPage(1);
+        setSidebarResetKey((prev) => prev + 1);
+    };
+
+    const hasActiveFilters =
+        filters.category !== 'all' ||
+        filters.subCategories.length > 0 ||
+        Boolean(filters.stateId) ||
+        filters.minPrice !== undefined ||
+        filters.maxPrice !== undefined ||
+        Boolean(filters.startDate) ||
+        Boolean(filters.endDate) ||
+        filters.minRating !== undefined ||
+        debouncedSearch.length >= 2;
 
     return (
         <LandingPageContainer headerTheme="light" navLinks={HT_NAV_LINKS}>
             <SEO
-                title="Explore Events Lists & Destinations - Kadamora"
-                description="Explore Nigeria's top events, festivals, parks, hotels, and destinations with interactive filters and reviews."
+                title="Explore Hospitality & Tours - Kadamora"
+                description="Explore Nigeria's top festivals, destinations, parks, hotels, and arts & culture listings with live filters and reviews."
             />
 
             <div className="bg-[#FAFCFB] pt-8 sm:pt-12 pb-16 sm:pb-24">
                 <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-                    {/* Header: Title, Breadcrumbs & Search */}
-                    <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 pb-8 ">
+                    {/* Header: Title, Breadcrumbs, Search & Sort */}
+                    <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6 pb-8">
                         <div>
                             <h1 className="text-3xl sm:text-4xl font-extrabold text-[#002E62] tracking-tight">
-                                Explore Events Lists
+                                Explore Hospitality &amp; Tours
                             </h1>
                             <nav className="flex items-center gap-1.5 text-xs text-slate-500 mt-2 font-medium">
-                                <Link to="/hospitality-tours" className="hover:text-primary transition-colors">
+                                <Link
+                                    to="/hospitality-tours"
+                                    className="hover:text-primary transition-colors"
+                                >
                                     Home
                                 </Link>
-                                <ChevronRight className='font-medium h-4 w-4'/>
-                                <span className="text-[#00D26A] font-medium">Event Listings</span>
+                                <ChevronRight className="font-medium h-4 w-4" />
+                                <span className="text-[#00D26A] font-medium">Explore Listings</span>
                             </nav>
                         </div>
 
-                        {/* Search Input */}
-                        <div className="w-full md:w-80">
-                            <div className="relative">
-                                <input
-                                    type="text"
-                                    value={searchTerm}
-                                    onChange={(e) => setSearchTerm(e.target.value)}
-                                    placeholder="Search anything"
-                                    className="w-full bg-white border border-slate-200 rounded-lg py-2 pr-2 pl-10 text-xs sm:text-sm text-[#091E42] placeholder-slate-400 focus:outline-none focus:border-[#00D26A] shadow-2xs"
-                                />
-                                <FiSearch className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400 pointer-events-none" />
+                        {isAuthenticated && (
+                            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 w-full lg:w-auto">
+                                {/* Search Input */}
+                                <div className="relative w-full sm:w-72">
+                                    <FiSearch className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400 pointer-events-none" />
+                                    <input
+                                        type="text"
+                                        value={searchInput}
+                                        onChange={(e) => setSearchInput(e.target.value)}
+                                        placeholder="Search listings, cities, states..."
+                                        aria-label="Search explore listings"
+                                        className="w-full bg-white border border-slate-200 rounded-lg py-2.5 pr-8 pl-10 text-xs sm:text-sm text-[#091E42] placeholder-slate-400 focus:outline-none focus:border-[#00D26A] shadow-2xs"
+                                    />
+                                    {searchInput && (
+                                        <button
+                                            type="button"
+                                            onClick={() => setSearchInput('')}
+                                            aria-label="Clear search"
+                                            className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-slate-400 hover:text-[#002E62] cursor-pointer"
+                                        >
+                                            <FiX className="h-3.5 w-3.5" />
+                                        </button>
+                                    )}
+                                </div>
+
+                                {/* Sort Dropdown */}
+                                <select
+                                    aria-label="Sort listings"
+                                    value={sort}
+                                    onChange={(e) => {
+                                        setSort(e.target.value as ExploreSortOption);
+                                        setPage(1);
+                                    }}
+                                    className="h-[42px] rounded-lg border border-slate-200 bg-white px-3 text-xs sm:text-sm font-medium text-[#091E42] outline-none focus:border-[#00D26A] shadow-2xs cursor-pointer"
+                                >
+                                    {SORT_OPTIONS.map((opt) => (
+                                        <option key={opt.value} value={opt.value}>
+                                            Sort: {opt.label}
+                                        </option>
+                                    ))}
+                                </select>
                             </div>
-                        </div>
+                        )}
                     </div>
 
-                    {/* Main Content Layout: Sidebar + Listings Grid */}
-                    <div className="flex flex-col lg:flex-row gap-8 ">
-                        {/* Sidebar Filter */}
-                        <div className="w-full lg:w-72 shrink-0">
-                            <HTFilterSidebar
-                                selectedCategory={selectedCategory}
-                                onSelectCategory={setSelectedCategory}
-                                onFilterChange={(newFilters) => setFilters(newFilters)}
-                            />
-                        </div>
-
-                        {/* 3x3 Listings Grid */}
-                        <div className="flex-1 min-w-0">
-                            {filteredItems.length > 0 ? (
-                                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
-                                    {filteredItems.map((item) => (
-                                        <HTDestinationCard key={item.id} item={item} />
-                                    ))}
-                                </div>
-                            ) : (
-                                <div className="bg-white border border-slate-200 rounded-2xl p-12 text-center w-full mx-auto space-y-3">
-                                    <p className="text-base font-semibold text-[#091E42]">
-                                        No destinations or events found
-                                    </p>
-                                    <p className="text-xs text-slate-500 max-w-sm mx-auto">
-                                        Try adjusting your search criteria or reset your filters to explore all available listings.
-                                    </p>
+                    {/* Authentication Gate (Explore API requires Bearer JWT) */}
+                    {!isAuthenticated ? (
+                        <div className="max-w-lg mx-auto py-12">
+                            <EmptyState
+                                icon={<FiLock className="h-6 w-6" />}
+                                title="Sign in to Explore Listings"
+                                description="Log in to your Kadamora account to browse live festivals, destinations, parks, hotels, and arts & culture across Nigeria."
+                                action={
                                     <button
                                         type="button"
-                                        onClick={() => {
-                                            setSelectedCategory('all');
-                                            setSearchTerm('');
-                                            setFilters({});
-                                        }}
-                                        className="bg-[#00D26A] hover:bg-[#00B85C] flex mx-auto text-white px-5 py-2 rounded-lg text-xs font-semibold cursor-pointer transition-colors"
+                                        onClick={() =>
+                                            navigate('/auth/login', {
+                                                state: { from: '/hospitality-tours/explore' },
+                                            })
+                                        }
+                                        className="px-6 py-2.5 bg-[#002E62] hover:bg-[#072440] text-white text-sm font-semibold rounded-xl transition-colors cursor-pointer"
                                     >
-                                        Reset All Filters
+                                        Sign In
                                     </button>
-                                </div>
-                            )}
+                                }
+                            />
                         </div>
-                    </div>
+                    ) : (
+                        /* Main Content Layout: Sidebar + Listings Grid */
+                        <div className="flex flex-col lg:flex-row gap-8">
+                            {/* Sidebar Filter */}
+                            <div className="w-full lg:w-72 shrink-0">
+                                <HTFilterSidebar
+                                    key={sidebarResetKey}
+                                    categories={categories}
+                                    isLoadingCategories={isLoadingCategories}
+                                    filters={filters}
+                                    onChange={handleFiltersChange}
+                                />
+                            </div>
+
+                            {/* Listings Grid + Pagination */}
+                            <div className="flex-1 min-w-0 space-y-6">
+                                {/* Result summary bar */}
+                                {!isLoadingListings && !isListingsError && pagination && (
+                                    <div className="flex flex-wrap items-center justify-between gap-2 text-xs sm:text-sm text-[#52525B]">
+                                        <p>
+                                            Showing{' '}
+                                            <span className="font-semibold text-[#002E62]">
+                                                {mappedCards.length}
+                                            </span>{' '}
+                                            of{' '}
+                                            <span className="font-semibold text-[#002E62]">
+                                                {pagination.total}
+                                            </span>{' '}
+                                            listings
+                                        </p>
+                                        {hasActiveFilters && (
+                                            <button
+                                                type="button"
+                                                onClick={handleResetAll}
+                                                className="text-xs font-semibold text-[#008F3C] hover:underline cursor-pointer"
+                                            >
+                                                Reset All Filters
+                                            </button>
+                                        )}
+                                    </div>
+                                )}
+
+                                {isLoadingListings || (isFetchingListings && mappedCards.length === 0) ? (
+                                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+                                        {Array.from({ length: 6 }, (_, idx) => (
+                                            <ExploreCardSkeleton key={idx} />
+                                        ))}
+                                    </div>
+                                ) : isListingsError ? (
+                                    <ErrorState
+                                        title="Unable to load explore listings"
+                                        message="We couldn't fetch hospitality listings right now. Please try again."
+                                        onRetry={() => refetchListings()}
+                                    />
+                                ) : mappedCards.length > 0 ? (
+                                    <>
+                                        <div
+                                            key={`${filters.category}-${filters.subCategories.join(',')}-${page}-${sort}`}
+                                            className={`grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6 animate-fade-in transition-opacity ${
+                                                isFetchingListings ? 'opacity-65' : 'opacity-100'
+                                            }`}
+                                        >
+                                            {mappedCards.map((item) => (
+                                                <HTDestinationCard key={item.id} item={item} />
+                                            ))}
+                                        </div>
+
+                                        {/* Pagination Controls */}
+                                        {pagination && pagination.totalPages > 1 && (
+                                            <div className="flex flex-col sm:flex-row items-center justify-between gap-4 border-t border-slate-200 pt-6">
+                                                <p className="text-xs sm:text-sm text-slate-500">
+                                                    Page{' '}
+                                                    <span className="font-semibold text-[#002E62]">
+                                                        {pagination.page}
+                                                    </span>{' '}
+                                                    of{' '}
+                                                    <span className="font-semibold text-[#002E62]">
+                                                        {pagination.totalPages}
+                                                    </span>
+                                                </p>
+
+                                                <div className="flex items-center gap-2">
+                                                    <button
+                                                        type="button"
+                                                        disabled={page <= 1 || isFetchingListings}
+                                                        onClick={() => {
+                                                            setPage((p) => Math.max(1, p - 1));
+                                                            window.scrollTo({ top: 0, behavior: 'smooth' });
+                                                        }}
+                                                        className="px-4 py-2 rounded-lg border border-[#E2E8F0] bg-white text-xs sm:text-sm font-semibold text-[#002E62] hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer transition-colors"
+                                                    >
+                                                        Previous
+                                                    </button>
+                                                    <button
+                                                        type="button"
+                                                        disabled={
+                                                            page >= pagination.totalPages ||
+                                                            isFetchingListings
+                                                        }
+                                                        onClick={() => {
+                                                            setPage((p) => p + 1);
+                                                            window.scrollTo({ top: 0, behavior: 'smooth' });
+                                                        }}
+                                                        className="px-4 py-2 rounded-lg bg-[#002E62] hover:bg-[#072440] text-white text-xs sm:text-sm font-semibold disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer transition-colors"
+                                                    >
+                                                        Next
+                                                    </button>
+                                                </div>
+                                            </div>
+                                        )}
+                                    </>
+                                ) : (
+                                    <div className="bg-white border border-slate-200 rounded-2xl">
+                                        <HTEmptyState
+                                            title="No listings found"
+                                            description={
+                                                hasActiveFilters
+                                                    ? 'Try adjusting your search criteria or reset your filters to explore all available listings.'
+                                                    : 'Published festivals, destinations, parks, hotels, and cultural spots will appear here.'
+                                            }
+                                            action={
+                                                hasActiveFilters ? (
+                                                    <button
+                                                        type="button"
+                                                        onClick={handleResetAll}
+                                                        className="bg-[#002E62] hover:bg-[#072440] text-white px-5 py-2.5 rounded-lg text-xs sm:text-sm font-semibold cursor-pointer transition-colors"
+                                                    >
+                                                        Reset All Filters
+                                                    </button>
+                                                ) : undefined
+                                            }
+                                        />
+                                    </div>
+                                )}
+                            </div>
+                        </div>
+                    )}
                 </div>
             </div>
-                    <Assistance />
+
+            <Assistance contactPath="/hospitality-tours/contact" />
         </LandingPageContainer>
     );
 }

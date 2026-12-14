@@ -6,3 +6,4 @@ export * from './arts.api';
 export * from './business.api';
 export * from './timeline.api';
 export * from './reviews.api';
+export * from './explore.api';

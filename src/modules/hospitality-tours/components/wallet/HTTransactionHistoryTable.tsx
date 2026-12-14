@@ -3,6 +3,7 @@ import { FiArrowDownLeft, FiArrowUpRight, FiEye } from 'react-icons/fi';
 import Table, { type Column } from '@shared/components/Table/Table';
 import StatusBadge from '@shared/components/Tag/StatusBadge';
 import TableToolbar, { type FilterOption } from '@shared/components/Table/TableToolbar';
+import HTEmptyState from '../HTEmptyState';
 import type { Transaction } from '../../types';
 
 export interface HTTransactionHistoryTableProps {
@@ -174,26 +175,56 @@ export default function HTTransactionHistoryTable({
                 filterOptions={filterOptions}
                 onFilterChange={handleFilterChange}
             />
-            <div className="p-2 sm:p-4">
-                <Table
-                    columns={columns}
-                    data={paginatedTransactions}
-                    showPagination={totalEntries > pageSize}
-                    start={startEntry}
-                    end={endEntry}
-                    total={totalEntries}
-                    hasPrev={currentPage > 1}
-                    hasNext={endEntry < totalEntries}
-                    onPageChange={(dir) => {
-                        if (dir === 'prev') {
-                            setCurrentPage((prev) => Math.max(1, prev - 1));
-                        } else {
-                            setCurrentPage((prev) => prev + 1);
-                        }
-                    }}
-                    emptyText="No transactions found matching your criteria"
+            {totalEntries === 0 ? (
+                <HTEmptyState
+                    title={
+                        search.trim() || filterStatus !== 'all'
+                            ? 'No matching transactions'
+                            : 'No transactions yet'
+                    }
+                    description={
+                        search.trim() || filterStatus !== 'all'
+                            ? 'Try adjusting your search query or transaction filter.'
+                            : 'Your wallet deposits, booking payouts, and withdrawals will appear here.'
+                    }
+                    action={
+                        search.trim() || filterStatus !== 'all' ? (
+                            <button
+                                type="button"
+                                onClick={() => {
+                                    setSearch('');
+                                    setFilterStatus('all');
+                                    setCurrentPage(1);
+                                }}
+                                className="px-5 py-2.5 rounded-xl border border-slate-200 bg-white text-xs sm:text-sm font-semibold text-[#002E62] hover:bg-slate-50 transition-colors cursor-pointer"
+                            >
+                                Reset Filters
+                            </button>
+                        ) : undefined
+                    }
                 />
-            </div>
+            ) : (
+                <div className="p-2 sm:p-4">
+                    <Table
+                        columns={columns}
+                        data={paginatedTransactions}
+                        showPagination={totalEntries > pageSize}
+                        start={startEntry}
+                        end={endEntry}
+                        total={totalEntries}
+                        hasPrev={currentPage > 1}
+                        hasNext={endEntry < totalEntries}
+                        onPageChange={(dir) => {
+                            if (dir === 'prev') {
+                                setCurrentPage((prev) => Math.max(1, prev - 1));
+                            } else {
+                                setCurrentPage((prev) => prev + 1);
+                            }
+                        }}
+                        emptyText="No transactions found matching your criteria"
+                    />
+                </div>
+            )}
         </div>
     );
 }

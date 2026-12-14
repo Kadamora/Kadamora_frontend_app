@@ -1,4 +1,12 @@
+import { Link, useLocation } from 'react-router';
+
 export default function Footer() {
+    const { pathname } = useLocation();
+    const isHospitality = pathname.startsWith('/hospitality-tours');
+    const homeHref = isHospitality ? '/hospitality-tours' : '/';
+    const blogsHref = isHospitality ? '/hospitality-tours/blogs' : '/blogs';
+    const contactHref = isHospitality ? '/hospitality-tours/contact' : '/contact';
+
     return (
         <footer className="bg-[#001731] py-8 md:h-[450px] text-[#ffffff] relative overflow-hidden md:flex md:items-center">
             {/* Pattern background in bottom right corner */}
@@ -44,29 +52,29 @@ export default function Footer() {
                             <h4 className="font-semibold text-white mb-4">INFO</h4>
                             <ul className="space-y-2 text-sm text-white">
                                 <li>
-                                    <a href="/" className="hover:text-emerald-600">
+                                    <Link to={homeHref} className="hover:text-emerald-600">
                                         Home
-                                    </a>
+                                    </Link>
                                 </li>
                                 <li>
-                                    <a href="/about" className="hover:text-emerald-600">
+                                    <Link to="/about" className="hover:text-emerald-600">
                                         About Us
-                                    </a>
+                                    </Link>
                                 </li>
                                 <li>
-                                    <a href="/services" className="hover:text-emerald-600">
+                                    <Link to="/services" className="hover:text-emerald-600">
                                         Our Services
-                                    </a>
+                                    </Link>
                                 </li>
                                 <li>
-                                    <a href="/blogs" className="hover:text-emerald-600">
+                                    <Link to={blogsHref} className="hover:text-emerald-600">
                                         Blogs
-                                    </a>
+                                    </Link>
                                 </li>
                                 <li>
-                                    <a href="/contact" className="hover:text-emerald-600">
+                                    <Link to={contactHref} className="hover:text-emerald-600">
                                         Contact Us
-                                    </a>
+                                    </Link>
                                 </li>
                                 <li>
                                     <a href="#" className="hover:text-emerald-600">

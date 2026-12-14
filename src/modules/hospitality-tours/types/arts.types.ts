@@ -1,6 +1,11 @@
 // ─── Hospitality Listings: Arts & Culture Types ───────────────────────────────
 
-import type { DestinationPagination, DestinationRating, DestinationState } from './destinations.types';
+import type {
+    DestinationPagination,
+    DestinationRating,
+    DestinationState,
+    HospitalityCategoryRef,
+} from './destinations.types';
 import type { ParkTicketTier, ParkTicketTierPayload } from './parks.types';
 
 // ─── Query Parameters ──────────────────────────────────────────────────────────
@@ -15,6 +20,7 @@ export interface GetArtListingsParams {
 export interface ArtListItem {
     id: string;
     name: string;
+    hospitalityCategory?: HospitalityCategoryRef | null;
     category: string;
     status: 'draft' | 'published' | 'archived' | string;
     description: string;
@@ -34,6 +40,7 @@ export interface ArtListItem {
 export interface ArtListingDetail {
     id: string;
     listingType?: string;
+    hospitalityCategory?: HospitalityCategoryRef | null;
     status: 'draft' | 'published' | 'archived' | string;
     publishedAt?: string | null;
     name: string;
@@ -109,7 +116,7 @@ export interface ArtListingDetailResponse {
     statusCode: number;
     message: string;
     data: ArtListingDetail;
-    errors?: any;
+    errors?: Record<string, string[] | string> | null;
 }
 
 export interface CreateArtResponse {
@@ -124,5 +131,5 @@ export interface DeleteArtResponse {
     success: boolean;
     statusCode: number;
     message: string;
-    data?: any;
+    data?: unknown;
 }

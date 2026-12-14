@@ -1,8 +1,16 @@
 
-import { useNavigate } from "react-router";
+import { useLocation, useNavigate } from "react-router";
 
-export default function Assistance() {
+interface AssistanceProps {
+    contactPath?: string;
+}
+
+export default function Assistance({ contactPath }: AssistanceProps) {
     const navigate = useNavigate();
+    const { pathname } = useLocation();
+    const resolvedContactPath =
+        contactPath ??
+        (pathname.startsWith("/hospitality-tours") ? "/hospitality-tours/contact" : "/contact");
 
     return (
         <section className="relative">
@@ -36,8 +44,8 @@ export default function Assistance() {
                     {/* CTA */}
                     <button
                         type="button"
-                        onClick={() => navigate("/contact")}
-                        className="shrink-0 rounded-full bg-primary px-6 py-2.5 text-sm font-medium text-secondary transition-colors hover:bg-border sm:text-base"
+                        onClick={() => navigate(resolvedContactPath)}
+                        className="shrink-0 rounded-full bg-primary px-6 py-2.5 text-sm font-medium text-secondary transition-colors hover:bg-border sm:text-base cursor-pointer"
                     >
                         Get In Touch
                     </button>

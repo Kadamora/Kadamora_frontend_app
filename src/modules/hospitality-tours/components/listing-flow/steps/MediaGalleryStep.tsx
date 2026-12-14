@@ -1,10 +1,24 @@
 import { useHTListingForm } from '../useHTListingForm';
+import { MAX_GALLERY_PHOTOS, MIN_GALLERY_PHOTOS } from '../HTListingFlowTypes';
 import { FiX } from 'react-icons/fi';
 import FileDropzone from '@shared/components/Forms/FileDropzone';
+import Input from '@shared/components/Forms/Input';
 
 export default function MediaGalleryStep() {
-    const { state, setCoverPhoto, addGalleryPhotos, removeGalleryPhoto, setPromotionalVideo } =
-        useHTListingForm();
+    const {
+        categoryId,
+        state,
+        updateField,
+        setCoverPhoto,
+        addGalleryPhotos,
+        removeGalleryPhoto,
+        setPromotionalVideo,
+    } = useHTListingForm();
+
+    const showVideoTourLink =
+        categoryId === 'events-festivals' ||
+        categoryId === 'hotel-resorts' ||
+        categoryId === 'arts-culture';
 
     return (
         <div className="space-y-8">
@@ -68,7 +82,7 @@ export default function MediaGalleryStep() {
                     </div>
                 )}
                 <FileDropzone
-                    subtitle="PNG, JPG up to 5MB each (minimum 15 photos)"
+                    subtitle={`PNG, JPG up to 5MB each (${MIN_GALLERY_PHOTOS}–${MAX_GALLERY_PHOTOS} photos)`}
                     accept="image/png,image/jpeg,image/webp"
                     multiple
                     onFiles={addGalleryPhotos}
@@ -76,9 +90,14 @@ export default function MediaGalleryStep() {
                 {state.galleryPreviews.length > 0 && (
                     <p className="text-xs text-[#71717A] mt-1">
                         {state.galleryPreviews.length} photo{state.galleryPreviews.length !== 1 ? 's' : ''} added
-                        {state.galleryPreviews.length < 15 && (
+                        {state.galleryPreviews.length < MIN_GALLERY_PHOTOS && (
                             <span className="text-amber-600">
-                                {' '}— minimum 15 required ({15 - state.galleryPreviews.length} more needed)
+                                {' '}— minimum {MIN_GALLERY_PHOTOS} required ({MIN_GALLERY_PHOTOS - state.galleryPreviews.length} more needed)
+                            </span>
+                        )}
+                        {state.galleryPreviews.length > MAX_GALLERY_PHOTOS && (
+                            <span className="text-red-600">
+                                {' '}— maximum {MAX_GALLERY_PHOTOS} allowed (remove {state.galleryPreviews.length - MAX_GALLERY_PHOTOS})
                             </span>
                         )}
                     </p>
@@ -112,6 +131,18 @@ export default function MediaGalleryStep() {
                     />
                 )}
             </div>
+
+            {/* Video Tour Link (YouTube, Vimeo, Facebook, Instagram or TikTok) */}
+            {showVideoTourLink && (
+                <Input
+                    id="video-tour-url"
+                    title="Video Tour Link"
+                    placeholder="Enter link"
+                    type="url"
+                    value={state.videoTourUrl || ''}
+                    onChange={(e) => updateField('videoTourUrl', e.target.value)}
+                />
+            )}
         </div>
     );
 }

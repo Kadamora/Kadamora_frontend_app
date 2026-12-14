@@ -3,7 +3,6 @@ import { FiChevronDown, FiChevronLeft, FiChevronRight, FiSearch } from 'react-ic
 import { showSuccessToast } from '@shared/components/Toast/Toast';
 import {
     CALENDAR_CATEGORY_CONFIG,
-    CALENDAR_EVENTS,
     calendarEventToBooking,
     type CalendarCategoryKey,
     type CalendarEventItem,
@@ -21,15 +20,22 @@ import type { Booking } from '@modules/hospitality-tours/types';
 type ActiveCalendarModal = 'none' | 'popover' | 'booking-details' | 'check-in' | 'cancel';
 
 export default function HTCalendarPage() {
-    const [events, setEvents] = useState<CalendarEventItem[]>(CALENDAR_EVENTS);
+    const [events, setEvents] = useState<CalendarEventItem[]>([]);
     const [viewMode, setViewMode] = useState<CalendarViewMode>('Month');
-    // Start on June 20, 2025 so sample June events appear immediately in Month, Week & Day views
-    const [activeDate, setActiveDate] = useState<Date>(() => new Date(2025, 5, 20));
+    const [activeDate, setActiveDate] = useState<Date>(() => new Date());
     const [search, setSearch] = useState('');
     const [selectedBusiness, setSelectedBusiness] = useState('all');
     const [selectedListing, setSelectedListing] = useState('all');
     const [selectedEventId, setSelectedEventId] = useState<string | null>(null);
     const [activeModal, setActiveModal] = useState<ActiveCalendarModal>('none');
+
+    const businessOptions = useMemo(() => {
+        const names = new Set<string>();
+        for (const ev of events) {
+            if (ev.title?.trim()) names.add(ev.title.trim());
+        }
+        return Array.from(names).sort((a, b) => a.localeCompare(b));
+    }, [events]);
 
     const selectedEvent = useMemo(
         () => events.find((e) => e.id === selectedEventId) ?? null,
@@ -201,11 +207,11 @@ export default function HTCalendarPage() {
                                 className="appearance-none pl-3.5 pr-8 py-1.5 text-xs sm:text-sm font-medium bg-[#F3F9FF] border border-[#CCE3FD] rounded-lg text-[#002E62] cursor-pointer focus:outline-none"
                             >
                                 <option value="all">All Businesses</option>
-                                <option value="Yankari">Yankari Game Reserve</option>
-                                <option value="Transcorp">Transcorp Hilton</option>
-                                <option value="Ojaja">Ojaja Park</option>
-                                <option value="Lekki">Lekki Arts &amp; Craft</option>
-                                <option value="Ojude Oba">Ojude Oba Festival</option>
+                                {businessOptions.map((businessName) => (
+                                    <option key={businessName} value={businessName}>
+                                        {businessName}
+                                    </option>
+                                ))}
                             </select>
                             <FiChevronDown className="absolute right-2.5 top-1/2 -translate-y-1/2 h-4 w-4 text-[#002E62] pointer-events-none" />
                         </div>

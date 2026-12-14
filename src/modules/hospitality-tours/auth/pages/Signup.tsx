@@ -32,6 +32,9 @@ export default function HTSignupPage() {
         lastName: '',
         email: '',
         phoneNumber: '',
+        countryId: '',
+        stateId: '',
+        city: '',
         password: '',
     });
 
@@ -67,6 +70,9 @@ export default function HTSignupPage() {
                 email: data.email,
                 password: data.password,
                 phoneNumber: data.phoneNumber,
+                countryId: data.countryId,
+                ...(data.stateId ? { stateId: data.stateId } : {}),
+                city: data.city,
                 isTermsAccepted: true,
             }).unwrap();
 
@@ -74,8 +80,8 @@ export default function HTSignupPage() {
             setSignupMessage(message);
             showSuccessToast('Account Registered', message);
             setCurrentStep('email-otp');
-        } catch (err: any) {
-            const message = err?.data?.message || err?.error || 'Registration failed. Please try again.';
+        } catch (err: unknown) {
+            const message = extractApiErrorMessage(err, 'Registration failed. Please try again.');
             showErrorToast('Registration Error', message);
         } finally {
             setIsSubmitting(false);
@@ -101,8 +107,11 @@ export default function HTSignupPage() {
         try {
             const result = await triggerResendVerification({ email: userData.email }).unwrap();
             showSuccessToast('Code Resent', result?.message || 'A new verification code has been sent to your email.');
-        } catch (err: any) {
-            showErrorToast('Resend Failed', err?.data?.message || err?.error || 'Failed to resend verification code.');
+        } catch (err: unknown) {
+            showErrorToast(
+                'Resend Failed',
+                extractApiErrorMessage(err, 'Failed to resend verification code.'),
+            );
         }
     };
 
@@ -164,6 +173,7 @@ export default function HTSignupPage() {
                     initialData={userData}
                     onSubmit={handleStep1Submit}
                     loginUrl="/hospitality-tours/auth/login"
+                    isSubmitting={isSubmitting}
                 />
             )}
 

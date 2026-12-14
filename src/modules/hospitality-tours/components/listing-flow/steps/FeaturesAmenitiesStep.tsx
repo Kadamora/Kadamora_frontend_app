@@ -18,8 +18,8 @@ const DEFAULT_AMENITIES: Record<string, string[]> = {
         'Laundry', 'Concierge',
     ],
     'arts-culture': [
-        'Guided Tours', 'Audio Guide', 'Gift Shop', 'Café', 'Parking',
-        'Wheelchair Access', 'Photography Allowed', 'Library', 'Garden',
+        'Library', 'Gift Shop', 'Workshop', 'Restaurant', 'Guided Tours',
+        'Cafe', 'Regular Exhibition', 'Public Transport', 'Wheelchair Accessible',
     ],
     // Events: uses Ticketing step instead — fallback to general
     'events-festivals': [
@@ -69,10 +69,10 @@ export default function FeaturesAmenitiesStep() {
                                 key={amenity}
                                 type="button"
                                 onClick={() => toggleAmenity(amenity)}
-                                className={`px-4 py-2 rounded-full text-sm font-medium border transition-all cursor-pointer ${
+                                className={`px-3.5 py-2 rounded-lg text-xs sm:text-sm font-medium border transition-all cursor-pointer ${
                                     selected
-                                        ? 'bg-[#002E62] text-white border-[#002E62] shadow-sm'
-                                        : 'bg-white text-[#52525B] border-[#D1D5DB] hover:border-[#002E62] hover:text-[#002E62]'
+                                        ? 'bg-[#E8F8EF] text-[#15803D] border-[#86EFAC]'
+                                        : 'bg-[#F7F7FD] text-[#52525B] border-[#E0DEF7] hover:border-[#002E62]/40 hover:text-[#002E62]'
                                 }`}
                             >
                                 {amenity}

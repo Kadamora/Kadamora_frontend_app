@@ -1,0 +1,10 @@
+<svg width="150" height="135" viewBox="0 0 150 135" fill="none" xmlns="http://www.w3.org/2000/svg">
+<path d="M36 120L117 117L127.5 127.5L25.5 129L36 120Z" fill="#111111"/>
+<path d="M30 97.5C19.5 91.5 16.5 79.5 22.5 70.5C31.5 75 36 85.5 30 97.5Z" fill="#6FD36A" stroke-width="4" stroke-linejoin="round" stroke="#111111"/>
+<path d="M30 97.5C28.5 88.5 25.5 81 22.5 75" stroke-width="3" stroke-linecap="round" stroke="#111111"/>
+<path d="M75 12L114 25.5V60C114 88.5 96 106.5 75 117C54 106.5 36 88.5 36 60V25.5L75 12Z" fill="#6FD36A" stroke-width="5" stroke-linejoin="round" stroke="#111111"/>
+<path d="M46.5 34.5V61.5C46.5 76.5 54 88.5 66 97.5" stroke-width="4" stroke-linecap="round" stroke="#111111"/>
+<path d="M58.5 64.5L72 78L96 52.5" stroke-width="7" stroke-linecap="round" stroke-linejoin="round" stroke="#111111"/>
+<path d="M124.5 15.75C125.475 21.275 128.725 24.525 134.25 25.5C128.725 26.475 125.475 29.725 124.5 35.25C123.525 29.725 120.275 26.475 114.75 25.5C120.275 24.525 123.525 21.275 124.5 15.75Z" fill="white" stroke-width="3.5" stroke-linejoin="round" stroke="#111111"/>
+<path d="M22.5 36C23.1 39.4 25.1 41.4 28.5 42C25.1 42.6 23.1 44.6 22.5 48C21.9 44.6 19.9 42.6 16.5 42C19.9 41.4 21.9 39.4 22.5 36Z" fill="white" stroke-width="3.5" stroke-linejoin="round" stroke="#111111"/>
+</svg>

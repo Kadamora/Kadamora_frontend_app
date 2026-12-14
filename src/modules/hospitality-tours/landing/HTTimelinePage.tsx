@@ -54,7 +54,7 @@ export default function HTTimelinePage() {
                                     <button
                                         type="button"
                                         onClick={() =>
-                                            navigate('/hospitality-tours/auth/login', {
+                                            navigate('/auth/login', {
                                                 state: { from: '/hospitality-tours/timeline' },
                                             })
                                         }

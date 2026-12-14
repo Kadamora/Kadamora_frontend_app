@@ -1,147 +1,222 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
+import { FiClock } from 'react-icons/fi';
 import Input from '@shared/components/Forms/Input';
+import RichTextEditor from '@shared/components/Forms/RichTextEditor';
+import RepeatableSection, {
+    type RepeatableSectionItem,
+} from '@shared/components/Forms/RepeatableSection';
 import { useHTListingForm } from '../useHTListingForm';
-import { FiPlus, FiTrash2, FiTag } from 'react-icons/fi';
+
+interface TicketDraft {
+    name: string;
+    price: string;
+    availableQuantity: string;
+    description: string;
+}
+
+const EMPTY_TICKET_DRAFT: TicketDraft = {
+    name: '',
+    price: '',
+    availableQuantity: '',
+    description: '',
+};
+
+function stripHtmlTags(html?: string): string {
+    if (!html) return '';
+    return html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+}
+
+function getNextTierLabel(existingCount: number): string {
+    if (existingCount === 1) return 'Add Second Ticket Tier';
+    if (existingCount === 2) return 'Add Third Ticket Tier';
+    return 'Add Another Ticket Tier';
+}
 
 /**
- * Ticketing step — used by Parks & Nature AND Events & Festivals
- * Lets the user define ticket types (name, price, available quantity, description)
+ * Reusable Ticketing step — shared across Events & Festivals, Parks & Nature, and Arts & Culture.
+ * Built on RepeatableSection: empty state -> inline form with RichTextEditor -> saved tier cards + add more.
  */
 export default function TicketingStep() {
-    const { state, addTicketType, removeTicketType, updateField } = useHTListingForm();
+    const { categoryId, state, addTicketType, updateTicketType, removeTicketType } =
+        useHTListingForm();
 
-    const [newTicket, setNewTicket] = useState({
-        name: '',
-        price: '',
-        availableQuantity: '',
-        description: '',
-    });
-    const [error, setError] = useState('');
+    const [isFormOpen, setIsFormOpen] = useState(false);
+    const [editingId, setEditingId] = useState<string | null>(null);
+    const [draft, setDraft] = useState<TicketDraft>(EMPTY_TICKET_DRAFT);
+    const [error, setError] = useState<string | null>(null);
 
-    const handleAddTicket = () => {
-        if (!newTicket.name.trim() || !newTicket.price.toString().trim()) {
-            setError('Please enter ticket name and price.');
-            return;
-        }
-        setError('');
-        addTicketType({
-            name: newTicket.name.trim(),
-            price: newTicket.price.toString().trim(),
-            availableQuantity: newTicket.availableQuantity ? Number(newTicket.availableQuantity) : 50,
-            description: newTicket.description.trim() || undefined,
-        });
-        setNewTicket({ name: '', price: '', availableQuantity: '', description: '' });
+    const openAddForm = () => {
+        setEditingId(null);
+        setDraft(EMPTY_TICKET_DRAFT);
+        setError(null);
+        setIsFormOpen(true);
     };
 
-    return (
-        <div className="space-y-6">
-            <div>
-                <h2 className="text-[18px] font-semibold text-[#002E62]">Ticketing & Passes</h2>
-                <p className="text-sm text-[#71717A] mt-1">
-                    Set up ticket tiers, pricing, and available quantities for your listing. Leave empty for free entry.
-                </p>
-            </div>
+    const handleEditTier = (id: string) => {
+        const target = state.ticketTypes.find((t) => t.id === id);
+        if (!target) return;
+        setEditingId(id);
+        setDraft({
+            name: target.name,
+            price: String(target.price ?? ''),
+            availableQuantity:
+                target.availableQuantity !== undefined ? String(target.availableQuantity) : '',
+            description: target.description || '',
+        });
+        setError(null);
+        setIsFormOpen(true);
+    };
 
-            {/* Add ticket type */}
-            <div className="border border-[#E0DEF7] rounded-xl p-5 bg-[#F7F7FD] space-y-4">
-                <h3 className="text-sm font-semibold text-[#002E62]">Add Ticket Tier</h3>
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                    <Input
-                        id="ticket-name"
-                        title="Tier Name"
-                        placeholder="e.g. VVIP, Regular"
-                        value={newTicket.name}
-                        onChange={(e) => setNewTicket((prev) => ({ ...prev, name: e.target.value }))}
-                    />
-                    <Input
-                        id="ticket-price"
-                        title="Price (₦)"
-                        placeholder="e.g. 340000 or 0 for Free"
-                        value={newTicket.price}
-                        onChange={(e) => setNewTicket((prev) => ({ ...prev, price: e.target.value }))}
-                    />
-                    <Input
-                        id="ticket-quantity"
-                        title="Available Quantity"
-                        placeholder="e.g. 50"
-                        type="number"
-                        value={newTicket.availableQuantity}
-                        onChange={(e) => setNewTicket((prev) => ({ ...prev, availableQuantity: e.target.value }))}
-                    />
-                </div>
+    const handleCancelForm = () => {
+        setIsFormOpen(false);
+        setEditingId(null);
+        setError(null);
+    };
+
+    const handleSaveTier = () => {
+        if (!draft.name.trim()) {
+            setError('Please enter a ticket tier name.');
+            return;
+        }
+        const numericPrice = Number(draft.price);
+        if (!draft.price.trim() || Number.isNaN(numericPrice) || numericPrice < 0) {
+            setError('Please enter a valid price.');
+            return;
+        }
+        const numericQty = Number(draft.availableQuantity);
+        if (!draft.availableQuantity.trim() || Number.isNaN(numericQty) || numericQty < 1) {
+            setError('Please enter an available quantity of at least 1.');
+            return;
+        }
+
+        const plainDescription = stripHtmlTags(draft.description);
+        const payload = {
+            name: draft.name.trim(),
+            price: numericPrice,
+            availableQuantity: Math.floor(numericQty),
+            description: plainDescription || undefined,
+        };
+
+        if (editingId) {
+            updateTicketType(editingId, payload);
+        } else {
+            addTicketType(payload);
+        }
+
+        setIsFormOpen(false);
+        setEditingId(null);
+        setError(null);
+    };
+
+    const sectionItems = useMemo<RepeatableSectionItem[]>(
+        () =>
+            state.ticketTypes.map((ticket) => {
+                const qty = ticket.availableQuantity ? Number(ticket.availableQuantity) : 0;
+                const priceNum = Number(ticket.price);
+                const formattedPrice = Number.isFinite(priceNum)
+                    ? `₦ ${priceNum.toLocaleString('en-NG')}`
+                    : String(ticket.price);
+                const meta =
+                    qty > 0 ? `${qty.toLocaleString('en-NG')} Pieces - ${formattedPrice}` : formattedPrice;
+
+                return {
+                    id: ticket.id,
+                    title: ticket.name,
+                    subtitle: stripHtmlTags(ticket.description) || undefined,
+                    meta,
+                };
+            }),
+        [state.ticketTypes],
+    );
+
+    const formContent = (
+        <div className="space-y-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <Input
-                    id="ticket-description"
-                    title="Description (optional)"
-                    placeholder="e.g. Exclusive access, premium seating, and meet-and-greet opportunities."
-                    value={newTicket.description}
-                    onChange={(e) => setNewTicket((prev) => ({ ...prev, description: e.target.value }))}
+                    id="ticket-name"
+                    title="Ticket Name"
+                    placeholder="Enter Ticket Name"
+                    value={draft.name}
+                    onChange={(e) => setDraft((prev) => ({ ...prev, name: e.target.value }))}
                 />
-
-                {error && <p className="text-xs text-red-500">{error}</p>}
-
-                <button
-                    type="button"
-                    onClick={handleAddTicket}
-                    className="flex items-center gap-2 px-5 py-2.5 bg-[#002E62] hover:bg-[#072440] text-white text-sm font-semibold rounded-lg transition-colors cursor-pointer"
-                >
-                    <FiPlus className="h-4 w-4" />
-                    Add Ticket Tier
-                </button>
+                <Input
+                    id="ticket-price"
+                    title="Price"
+                    placeholder="Enter Price"
+                    type="number"
+                    min={0}
+                    value={draft.price}
+                    onChange={(e) => setDraft((prev) => ({ ...prev, price: e.target.value }))}
+                />
             </div>
 
-            {/* Added ticket types */}
-            {state.ticketTypes.length > 0 && (
-                <div className="space-y-3">
-                    <h3 className="text-sm font-semibold text-[#002E62]">Configured Tiers</h3>
-                    {state.ticketTypes.map((ticket) => (
-                        <div
-                            key={ticket.id}
-                            className="flex items-start justify-between p-4 border border-[#E2E8F0] rounded-xl bg-white"
-                        >
-                            <div className="flex items-start gap-3">
-                                <div className="h-9 w-9 rounded-full bg-[#E8F5EF] flex items-center justify-center shrink-0">
-                                    <FiTag className="h-4 w-4 text-[#359F6A]" />
-                                </div>
-                                <div>
-                                    <p className="text-sm font-semibold text-[#002E62]">{ticket.name}</p>
-                                    <p className="text-sm text-[#359F6A] font-medium">
-                                        ₦{Number(ticket.price).toLocaleString()}{' '}
-                                        {ticket.availableQuantity ? (
-                                            <span className="text-xs text-slate-500 font-normal">
-                                                ({ticket.availableQuantity} tickets available)
-                                            </span>
-                                        ) : null}
-                                    </p>
-                                    {ticket.description && (
-                                        <p className="text-xs text-[#71717A] mt-0.5">{ticket.description}</p>
-                                    )}
-                                </div>
-                            </div>
-                            <button
-                                type="button"
-                                onClick={() => removeTicketType(ticket.id)}
-                                className="p-1.5 rounded-lg text-[#94A3B8] hover:text-red-500 hover:bg-red-50 transition-colors cursor-pointer"
-                                aria-label="Remove ticket"
-                            >
-                                <FiTrash2 className="h-4 w-4" />
-                            </button>
-                        </div>
-                    ))}
-                </div>
+            <Input
+                id="ticket-quantity"
+                title="Available Quantity"
+                placeholder="Enter Available Quantity"
+                type="number"
+                min={1}
+                value={draft.availableQuantity}
+                onChange={(e) =>
+                    setDraft((prev) => ({ ...prev, availableQuantity: e.target.value }))
+                }
+            />
+
+            <div>
+                <label className="block mb-1.5 text-[#002E62] font-semibold text-[15px]">
+                    Description
+                </label>
+                <RichTextEditor
+                    value={draft.description}
+                    onChange={(val) => setDraft((prev) => ({ ...prev, description: val }))}
+                    placeholder="Describe what this ticket includes, e.g. entry, seating, refreshments"
+                    rows={5}
+                />
+            </div>
+
+            {error && (
+                <p role="alert" className="text-xs text-red-600 font-medium">
+                    {error}
+                </p>
             )}
 
-            {/* Ticketing Platform / Booking Link */}
-            <div className="space-y-4">
-                <h3 className="text-sm font-semibold text-[#002E62]">External Booking Link (Optional)</h3>
-                <Input
-                    id="booking-link"
-                    title="Direct Purchase URL"
-                    placeholder="https://"
-                    type="url"
-                    value={state.bookingLink}
-                    onChange={(e) => updateField('bookingLink', e.target.value)}
-                />
+            <div className="flex items-center gap-3 pt-1">
+                <button
+                    type="button"
+                    onClick={handleSaveTier}
+                    className="px-5 py-2.5 rounded-lg bg-white border border-[#002E62]/70 text-[#002E62] hover:bg-[#F0F5FF] text-xs sm:text-sm font-semibold transition-colors cursor-pointer"
+                >
+                    {editingId ? 'Update Tier' : 'Save Tier'}
+                </button>
+                <button
+                    type="button"
+                    onClick={handleCancelForm}
+                    className="px-4 py-2.5 rounded-lg text-xs sm:text-sm font-medium text-[#71717A] hover:text-[#002E62] transition-colors cursor-pointer"
+                >
+                    Cancel
+                </button>
             </div>
         </div>
+    );
+
+    const heading =
+        categoryId === 'events-festivals' ? 'Events Ticketing' : 'Ticketing';
+
+    return (
+        <RepeatableSection
+            heading={heading}
+            emptyIcon={<FiClock className="h-5 w-5" />}
+            emptyTitle="No ticket tiers yet"
+            emptySubtitle="Create ticket tiers with different pricing and benefits"
+            emptyActionLabel="Add First Ticket Tier"
+            addMoreSubtitle="Create ticket tiers with different pricing and benefits"
+            addMoreActionLabel={getNextTierLabel(state.ticketTypes.length)}
+            items={sectionItems}
+            isFormOpen={isFormOpen}
+            onOpenAddForm={openAddForm}
+            onEditItem={handleEditTier}
+            onDeleteItem={removeTicketType}
+            formContent={formContent}
+        />
     );
 }

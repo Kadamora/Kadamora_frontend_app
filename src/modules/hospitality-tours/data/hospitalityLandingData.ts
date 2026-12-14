@@ -44,7 +44,7 @@ export const HT_NAV_LINKS = [
     { label: 'Events', path: '/hospitality-tours/events' },
     { label: 'Timeline', path: '/hospitality-tours/timeline' },
     { label: 'Blogs', path: '/hospitality-tours/blogs' },
-    { label: 'Contact Us', path: '/contact' },
+    { label: 'Contact Us', path: '/hospitality-tours/contact' },
 ];
 
 export const HT_HERO_CATEGORIES: HTCategoryCardItem[] = [

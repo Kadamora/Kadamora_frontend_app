@@ -2,6 +2,9 @@
 // Extracted here so that HTListingFlowContext.tsx only exports React components
 // and hooks, satisfying Vite's Fast Refresh constraint.
 
+export const MIN_GALLERY_PHOTOS = 5;
+export const MAX_GALLERY_PHOTOS = 30;
+
 export type HTCategoryId =
     | 'cities-destinations'
     | 'events-festivals'
@@ -23,6 +26,7 @@ export interface ScheduleItem {
     date?: string; // YYYY-MM-DD
     title?: string;
     stateId?: string;
+    stateName?: string;
     city?: string;
     description?: string;
 }
@@ -42,6 +46,13 @@ export interface TicketType {
     name: string; // e.g. "VVIP", "Regular"
     price: string | number; // e.g. 340000
     availableQuantity?: string | number;
+    description?: string;
+}
+
+export interface PricingOption {
+    id: string;
+    name: string; // e.g. "Deluxe Package", "Guided Tour"
+    price: string | number; // e.g. 75000
     description?: string;
 }
 
@@ -116,6 +127,9 @@ export interface HTListingFormState {
     ticketTypes: TicketType[];
     ticketingPlatform: string;
     bookingLink: string;
+
+    // Pricing options (Cities & Destinations, Hotel & Resorts)
+    pricingOptions: PricingOption[];
 
     // Arts & Culture — Opening Hours
     openingTime?: string;

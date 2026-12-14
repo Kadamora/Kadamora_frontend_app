@@ -17,6 +17,27 @@ export interface DestinationPagination {
     totalPages: number;
 }
 
+export interface ListingSubCategory {
+    id: string;
+    name: string;
+    slug: string;
+}
+
+export interface ListingSubCategoriesResponse {
+    success: boolean;
+    statusCode: number;
+    message: string;
+    data: ListingSubCategory[];
+    errors?: Record<string, string[] | string> | null;
+}
+
+export interface HospitalityCategoryRef {
+    id: string;
+    name: string;
+    fullName: string;
+    slug: string;
+}
+
 // ─── Query Parameters ──────────────────────────────────────────────────────────
 
 export interface GetDestinationListingsParams {
@@ -29,6 +50,7 @@ export interface GetDestinationListingsParams {
 export interface DestinationListItem {
     id: string;
     name: string;
+    hospitalityCategory?: HospitalityCategoryRef | null;
     category: string;
     status: 'draft' | 'published' | 'archived' | string;
     description: string;
@@ -48,6 +70,7 @@ export interface DestinationListItem {
 export interface DestinationListingDetail {
     id: string;
     listingType?: string;
+    hospitalityCategory?: HospitalityCategoryRef | null;
     status: 'draft' | 'published' | 'archived' | string;
     publishedAt?: string | null;
     name: string;

@@ -12,6 +12,7 @@ import type {
     DestinationReviewsResponse,
     AddDestinationReviewPayload,
     AddDestinationReviewResponse,
+    ListingSubCategoriesResponse,
 } from '../types/destinations.types';
 
 export const artsApi = baseApi.injectEndpoints({
@@ -116,6 +117,15 @@ export const artsApi = baseApi.injectEndpoints({
                 { type: 'HospitalityArt' as const, id: 'LIST' },
             ],
         }),
+
+        // 8. List Arts & Culture sub-categories (public)
+        getArtSubCategories: builder.query<ListingSubCategoriesResponse, void>({
+            query: () => ({
+                url: '/api/v1/hospitality/listings/arts-culture/sub-categories',
+                method: 'GET',
+            }),
+            providesTags: [{ type: 'HospitalityArt' as const, id: 'SUB_CATEGORIES' }],
+        }),
     }),
 });
 
@@ -127,4 +137,5 @@ export const {
     useDeleteArtListingMutation,
     useGetArtReviewsQuery,
     useAddArtReviewMutation,
+    useGetArtSubCategoriesQuery,
 } = artsApi;

@@ -62,7 +62,7 @@ export default function ChangePasswordModal({ isOpen, onClose }: ChangePasswordM
                 showSuccessToast('Password Changed', 'Password changed. Please log in again.');
                 dispatch(logout());
                 handleClose();
-                navigate('/hospitality-tours/auth/login', {
+                navigate('/auth/login', {
                     replace: true,
                     state: { message: 'Password changed. Please log in again.' },
                 });

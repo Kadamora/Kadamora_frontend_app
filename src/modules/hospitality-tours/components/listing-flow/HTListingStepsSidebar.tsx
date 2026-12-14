@@ -12,57 +12,74 @@ interface Props {
     categoryTitle: string;
 }
 
-const CircleBullet: React.FC<{ active: boolean; completed: boolean }> = ({ active, completed }) => (
-    <div className="relative flex items-center justify-center shrink-0 mt-1">
-        <div
-            className={`h-4 w-4 rounded-full border-2 flex items-center justify-center transition-colors ${
-                active || completed ? 'bg-[#359F6A] border-[#359F6A]' : 'bg-[#CBD5E1] border-[#CBD5E1]'
-            }`}
-        >
-            {(active || completed) && <div className="h-2 w-2 bg-white rounded-full" />}
+const CircleBullet: React.FC<{ active: boolean; completed: boolean }> = ({ active, completed }) => {
+    const isLit = active || completed;
+    return (
+        <div className="relative z-10 flex items-center justify-center shrink-0 mt-0.5">
+            <div
+                className={`h-5 w-5 rounded-full flex items-center justify-center transition-all duration-300 ${
+                    isLit
+                        ? 'bg-[#359F6A] ring-4 ring-[#DCFCE7]'
+                        : 'bg-[#CBD5E1] ring-4 ring-[#F1F5F9]'
+                }`}
+            >
+                <span className="h-2 w-2 rounded-full bg-white" />
+            </div>
         </div>
-    </div>
-);
+    );
+};
 
 const HTListingStepsSidebar: React.FC<Props> = ({ steps, currentIdx, categoryTitle }) => {
     return (
-        <aside className="hidden md:flex w-[38%] shrink-0 h-full border border-[#E4E4E7] rounded-[8px] flex-col p-8 overflow-y-auto">
-            <div className="mb-10">
+        <aside className="hidden md:flex w-[36%] shrink-0 h-full bg-white border border-[#E4E4E7] rounded-xl flex-col p-7 overflow-y-auto">
+            <div className="mb-8">
                 <p className="text-xs font-semibold text-[#359F6A] uppercase tracking-widest mb-1">
                     New Listing
                 </p>
-                <h1 className="text-[26px] font-bold text-[#002E62] leading-tight">
+                <h1 className="text-[24px] font-bold text-[#002E62] leading-tight">
                     {categoryTitle}
                 </h1>
-                <p className="text-sm text-[#71717A] mt-1">
+                <p className="text-xs sm:text-sm text-[#71717A] mt-1">
                     Choose the type of listing you want to create on Kadamora and start reaching thousands of travelers
                 </p>
             </div>
 
-            <div className="flex flex-col space-y-8">
+            <div className="flex flex-col">
                 {steps.map((step, idx) => {
                     const active = idx === currentIdx;
                     const completed = idx < currentIdx;
+                    const isLast = idx === steps.length - 1;
+
                     return (
-                        <div key={step.id} className="relative flex items-start space-x-4">
-                            {/* Vertical connector line */}
-                            {idx !== steps.length - 1 && (
+                        <div
+                            key={step.id}
+                            className={`relative flex items-start gap-4 ${isLast ? '' : 'pb-8'}`}
+                        >
+                            {/* Seamless vertical progress line spanning exact height to the next bullet */}
+                            {!isLast && (
                                 <div
-                                    className={`absolute left-[7px] top-6 w-0.5 h-14 transition-colors ${
-                                        completed ? 'bg-[#359F6A]' : 'bg-[#E2E8F0]'
-                                    }`}
-                                />
+                                    aria-hidden="true"
+                                    className="absolute left-[9px] top-6 bottom-0 w-[2px] bg-[#E2E8F0] overflow-hidden"
+                                >
+                                    <div
+                                        className={`w-full transition-all duration-300 ease-out bg-[#359F6A] ${
+                                            completed ? 'h-full' : 'h-0'
+                                        }`}
+                                    />
+                                </div>
                             )}
+
                             <CircleBullet active={active} completed={completed} />
-                            <div className="flex-1">
+
+                            <div className="flex-1 min-w-0 -mt-0.5">
                                 <h3
-                                    className={`text-[15px] font-semibold mb-1 transition-colors ${
-                                        active ? 'text-[#002E62]' : completed ? 'text-[#359F6A]' : 'text-[#94A3B8]'
+                                    className={`text-[14px] font-bold mb-1 transition-colors duration-200 ${
+                                        active || completed ? 'text-[#002E62]' : 'text-[#002E62]/75'
                                     }`}
                                 >
                                     {step.title}
                                 </h3>
-                                <p className="text-[13px] text-[#71717A] leading-relaxed line-clamp-3">
+                                <p className="text-[12px] sm:text-[13px] text-[#71717A] leading-relaxed">
                                     {step.description}
                                 </p>
                             </div>

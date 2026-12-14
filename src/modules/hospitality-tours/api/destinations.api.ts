@@ -10,6 +10,7 @@ import type {
     DestinationReviewsResponse,
     AddDestinationReviewPayload,
     AddDestinationReviewResponse,
+    ListingSubCategoriesResponse,
 } from '../types/destinations.types';
 
 export const destinationsApi = baseApi.injectEndpoints({
@@ -114,6 +115,15 @@ export const destinationsApi = baseApi.injectEndpoints({
                 { type: 'HospitalityDestination' as const, id: 'LIST' },
             ],
         }),
+
+        // 8. List Cities & Destinations sub-categories (public)
+        getDestinationSubCategories: builder.query<ListingSubCategoriesResponse, void>({
+            query: () => ({
+                url: '/api/v1/hospitality/listings/destinations/sub-categories',
+                method: 'GET',
+            }),
+            providesTags: [{ type: 'HospitalityDestination' as const, id: 'SUB_CATEGORIES' }],
+        }),
     }),
 });
 
@@ -125,4 +135,5 @@ export const {
     useDeleteDestinationListingMutation,
     useGetDestinationReviewsQuery,
     useAddDestinationReviewMutation,
+    useGetDestinationSubCategoriesQuery,
 } = destinationsApi;
