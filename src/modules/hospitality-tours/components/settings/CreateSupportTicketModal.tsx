@@ -5,7 +5,18 @@ import Input from '@shared/components/Forms/Input';
 import Select from '@shared/components/Forms/Select';
 import Textarea from '@shared/components/Forms/Textarea';
 import FileDropzone from '@shared/components/Forms/FileDropzone';
+import { useUploadDocumentsMutation, useUploadFilesMutation } from '@shared/api/upload.api';
 import { showErrorToast } from '@shared/components/Toast/Toast';
+import {
+    ACCEPTED_DOCUMENT_AND_IMAGE_TYPES,
+    MAX_DOCUMENTS_PER_UPLOAD,
+    MAX_DOCUMENT_FILE_SIZE_MB,
+    MAX_IMAGE_FILE_SIZE_MB,
+    formatFileSize,
+    isDocumentFile,
+    validateDocumentOrImageFile,
+} from '@shared/utils/mediaValidation';
+import { extractApiErrorMessage } from '../../utils/businessValidation';
 
 export type SupportTicketPriority = 'High' | 'Medium' | 'Low';
 
@@ -14,6 +25,7 @@ export interface CreateSupportTicketInput {
     priority: SupportTicketPriority;
     message: string;
     attachments: File[];
+    attachmentUrls: string[];
 }
 
 export interface CreateSupportTicketModalProps {
@@ -29,9 +41,6 @@ const PRIORITY_OPTIONS = [
     { label: 'Low', value: 'Low' },
 ];
 
-const MAX_ATTACHMENT_BYTES = 2 * 1024 * 1024; // 2MB
-const ACCEPTED_ATTACHMENT_TYPES = '.pdf,.doc,.docx,.txt,.png,.jpg,.jpeg';
-
 export default function CreateSupportTicketModal({
     isOpen,
     onClose,
@@ -43,6 +52,12 @@ export default function CreateSupportTicketModal({
     const [message, setMessage] = useState('');
     const [attachments, setAttachments] = useState<File[]>([]);
     const [formError, setFormError] = useState<string | null>(null);
+    const [isUploadingAttachments, setIsUploadingAttachments] = useState(false);
+
+    const [uploadDocuments] = useUploadDocumentsMutation();
+    const [uploadFiles] = useUploadFilesMutation();
+
+    const isBusy = isSubmitting || isUploadingAttachments;
 
     const resetForm = () => {
         setTitle('');
@@ -53,28 +68,35 @@ export default function CreateSupportTicketModal({
     };
 
     const handleClose = () => {
-        if (isSubmitting) return;
+        if (isBusy) return;
         setFormError(null);
         onClose();
     };
 
     const handleFilesSelected = (incomingFiles: File[]) => {
-        const valid: File[] = [];
-        const oversized: string[] = [];
+        const remainingSlots = MAX_DOCUMENTS_PER_UPLOAD - attachments.length;
+        if (remainingSlots <= 0) {
+            showErrorToast(
+                'Attachment Limit Reached',
+                `You can attach up to ${MAX_DOCUMENTS_PER_UPLOAD} files per ticket.`,
+            );
+            return;
+        }
 
-        for (const file of incomingFiles) {
-            if (file.size > MAX_ATTACHMENT_BYTES) {
-                oversized.push(file.name);
+        const valid: File[] = [];
+        const errors: string[] = [];
+
+        for (const file of incomingFiles.slice(0, remainingSlots)) {
+            const { error } = validateDocumentOrImageFile(file, true);
+            if (error) {
+                errors.push(error);
             } else {
                 valid.push(file);
             }
         }
 
-        if (oversized.length > 0) {
-            showErrorToast(
-                'File Too Large',
-                `${oversized.join(', ')} exceeds the 2MB per-file limit.`,
-            );
+        if (errors.length > 0) {
+            showErrorToast('Invalid Attachment', errors[0]);
         }
 
         if (valid.length > 0) {
@@ -86,7 +108,7 @@ export default function CreateSupportTicketModal({
         setAttachments((prev) => prev.filter((_, i) => i !== index));
     };
 
-    const handleSubmit = (e: React.FormEvent) => {
+    const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
         const trimmedTitle = title.trim();
         const trimmedMessage = message.trim();
@@ -105,14 +127,63 @@ export default function CreateSupportTicketModal({
         }
 
         setFormError(null);
-        onCreateTicket({
-            title: trimmedTitle,
-            priority: priority as SupportTicketPriority,
-            message: trimmedMessage,
-            attachments,
-        });
-        resetForm();
-        onClose();
+
+        try {
+            const orderedUrls: string[] = new Array(attachments.length).fill('');
+
+            if (attachments.length > 0) {
+                setIsUploadingAttachments(true);
+
+                // Route PDF/DOCX/PPTX to POST /api/v1/upload/document
+                const docEntries = attachments
+                    .map((file, idx) => ({ file, idx }))
+                    .filter(({ file }) => isDocumentFile(file));
+
+                if (docEntries.length > 0) {
+                    const docFormData = new FormData();
+                    docEntries.forEach(({ file }) => docFormData.append('files', file));
+                    const docRes = await uploadDocuments(docFormData).unwrap();
+                    const docUrls = docRes.data?.urls ?? [];
+                    docEntries.forEach(({ idx }, urlIdx) => {
+                        if (docUrls[urlIdx]) orderedUrls[idx] = docUrls[urlIdx];
+                    });
+                }
+
+                // Route images to POST /api/v1/upload
+                const imgEntries = attachments
+                    .map((file, idx) => ({ file, idx }))
+                    .filter(({ file }) => !isDocumentFile(file));
+
+                if (imgEntries.length > 0) {
+                    const imgFormData = new FormData();
+                    imgEntries.forEach(({ file }) => imgFormData.append('files', file));
+                    const imgRes = await uploadFiles(imgFormData).unwrap();
+                    const imgUrls = imgRes.data?.urls ?? [];
+                    imgEntries.forEach(({ idx }, urlIdx) => {
+                        if (imgUrls[urlIdx]) orderedUrls[idx] = imgUrls[urlIdx];
+                    });
+                }
+            }
+
+            onCreateTicket({
+                title: trimmedTitle,
+                priority: priority as SupportTicketPriority,
+                message: trimmedMessage,
+                attachments,
+                attachmentUrls: orderedUrls.filter(Boolean),
+            });
+            resetForm();
+            onClose();
+        } catch (err) {
+            const errMsg = extractApiErrorMessage(
+                err,
+                'Failed to upload attachments. Please check your files and try again.',
+            );
+            setFormError(errMsg);
+            showErrorToast('Upload Failed', errMsg);
+        } finally {
+            setIsUploadingAttachments(false);
+        }
     };
 
     return (
@@ -120,8 +191,8 @@ export default function CreateSupportTicketModal({
             isOpen={isOpen}
             onClose={handleClose}
             maxWidth="max-w-[540px]"
-            closeOnBackdropClick={!isSubmitting}
-            closeOnEscape={!isSubmitting}
+            closeOnBackdropClick={!isBusy}
+            closeOnEscape={!isBusy}
             title={
                 <div>
                     <div className="flex items-center gap-2">
@@ -158,7 +229,7 @@ export default function CreateSupportTicketModal({
                     placeholder="Brief description of your issue"
                     value={title}
                     onChange={(e) => setTitle(e.target.value)}
-                    disabled={isSubmitting}
+                    disabled={isBusy}
                     required
                 />
 
@@ -170,7 +241,7 @@ export default function CreateSupportTicketModal({
                     options={PRIORITY_OPTIONS}
                     value={priority}
                     onChange={setPriority}
-                    disabled={isSubmitting}
+                    disabled={isBusy}
                     required
                 />
 
@@ -182,15 +253,15 @@ export default function CreateSupportTicketModal({
                     rows={4}
                     value={message}
                     onChange={(e) => setMessage(e.target.value)}
-                    disabled={isSubmitting}
+                    disabled={isBusy}
                     required
                 />
 
                 <div className="space-y-2">
                     <FileDropzone
                         label="Attachments"
-                        subtitle="PDF, DOC, TXT, PNG, JPG up to 2MB each"
-                        accept={ACCEPTED_ATTACHMENT_TYPES}
+                        subtitle={`PDF, DOCX, PPTX (up to ${MAX_DOCUMENT_FILE_SIZE_MB}MB) or PNG, JPG (up to ${MAX_IMAGE_FILE_SIZE_MB}MB)`}
+                        accept={ACCEPTED_DOCUMENT_AND_IMAGE_TYPES}
                         multiple
                         onFiles={handleFilesSelected}
                     />
@@ -206,14 +277,15 @@ export default function CreateSupportTicketModal({
                                         <FiFileText className="h-3.5 w-3.5 shrink-0 text-[#002E62]" />
                                         <span className="truncate font-medium">{file.name}</span>
                                         <span className="text-[#71717A] shrink-0">
-                                            ({Math.max(1, Math.round(file.size / 1024))} KB)
+                                            ({formatFileSize(file.size)})
                                         </span>
                                     </span>
                                     <button
                                         type="button"
                                         onClick={() => handleRemoveAttachment(idx)}
+                                        disabled={isBusy}
                                         aria-label={`Remove ${file.name}`}
-                                        className="text-slate-400 hover:text-red-600 transition-colors cursor-pointer"
+                                        className="text-slate-400 hover:text-red-600 transition-colors cursor-pointer disabled:opacity-50"
                                     >
                                         <FiX className="h-3.5 w-3.5" />
                                     </button>
@@ -226,10 +298,19 @@ export default function CreateSupportTicketModal({
                 <div className="pt-2">
                     <button
                         type="submit"
-                        disabled={isSubmitting}
-                        className="px-6 py-2.5 bg-[#002E62] hover:bg-[#072440] text-white text-xs sm:text-sm font-semibold rounded-lg transition-colors cursor-pointer shadow-2xs disabled:opacity-60"
+                        disabled={isBusy}
+                        className="px-6 py-2.5 bg-[#002E62] hover:bg-[#072440] text-white text-xs sm:text-sm font-semibold rounded-lg transition-colors cursor-pointer shadow-2xs disabled:opacity-60 inline-flex items-center gap-2"
                     >
-                        {isSubmitting ? 'Creating...' : 'Create Ticket'}
+                        {isBusy && (
+                            <span className="h-3.5 w-3.5 rounded-full border-2 border-white/60 border-t-white animate-spin" />
+                        )}
+                        <span>
+                            {isUploadingAttachments
+                                ? 'Uploading attachments...'
+                                : isSubmitting
+                                  ? 'Creating...'
+                                  : 'Create Ticket'}
+                        </span>
                     </button>
                 </div>
             </form>

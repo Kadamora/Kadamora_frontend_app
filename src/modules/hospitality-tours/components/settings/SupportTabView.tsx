@@ -27,6 +27,7 @@ interface SupportTicket {
     status: 'Open' | 'In progress' | 'Closed';
     priority?: SupportTicketPriority;
     description?: string;
+    attachmentUrls?: string[];
 }
 
 export interface SupportTabViewProps {
@@ -156,6 +157,7 @@ export default function SupportTabView({
             status: 'Open',
             priority: input.priority,
             description: input.message,
+            attachmentUrls: input.attachmentUrls,
         };
 
         setTickets((prev) => [newTicket, ...prev]);

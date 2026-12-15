@@ -1,12 +1,18 @@
-export default function Service({
-    service,
-}: {
-    service: { id: number; title: string; description: string; image: string };
-}) {
+import { Link } from 'react-router';
+
+export interface LandingServiceItem {
+    id: number;
+    title: string;
+    description: string;
+    image: string;
+    path: string;
+}
+
+export default function Service({ service }: { service: LandingServiceItem }) {
     return (
-        <div
-            tabIndex={0}
-            className="group w-[285px] sm:w-[330px] lg:w-[370px] shrink-0 snap-start relative bg-white rounded-xl border border-gray-200 overflow-hidden shadow-sm transition-all duration-300 ease-out outline-none hover:-translate-y-1 hover:border-[#43CC88]/40 focus-visible:ring-2 focus-visible:ring-primary/50"
+        <Link
+            to={service.path}
+            className="group block w-[285px] sm:w-[330px] lg:w-[370px] shrink-0 snap-start relative bg-white rounded-xl border border-gray-200 overflow-hidden shadow-sm transition-all duration-300 ease-out outline-none hover:-translate-y-1 hover:border-[#43CC88]/40 focus-visible:ring-2 focus-visible:ring-primary/50 cursor-pointer"
         >
             <div className="h-64 relative overflow-hidden">
                 <img
@@ -25,6 +31,6 @@ export default function Service({
                     {service.description}
                 </p>
             </div>
-        </div>
+        </Link>
     );
 }

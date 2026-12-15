@@ -3,7 +3,14 @@ import Input from '@shared/components/Forms/Input';
 import Select from '@shared/components/Forms/Select';
 import React, { useState, useRef } from 'react';
 import { useUploadDocumentMutation, useGetManagedPropertiesQuery } from '@modules/real-estate/api/propertyMgt.api';
-import { useUploadFilesMutation } from '@shared/api/upload.api';
+import { useUploadDocumentsMutation, useUploadFilesMutation } from '@shared/api/upload.api';
+import {
+    ACCEPTED_DOCUMENT_AND_IMAGE_TYPES,
+    MAX_DOCUMENT_FILE_SIZE_MB,
+    MAX_IMAGE_FILE_SIZE_MB,
+    isDocumentFile,
+    validateDocumentOrImageFile,
+} from '@shared/utils/mediaValidation';
 
 interface AddDocumentModalProps {
     open: boolean;
@@ -24,6 +31,7 @@ const AddDocumentModal: React.FC<AddDocumentModalProps> = ({ open, onClose }) =>
     const fileInputRef = useRef<HTMLInputElement>(null);
 
     const [uploadDocument, { isLoading: isSubmitting }] = useUploadDocumentMutation();
+    const [uploadDocuments] = useUploadDocumentsMutation();
     const [uploadFiles] = useUploadFilesMutation();
     const { data: propertiesData } = useGetManagedPropertiesQuery(undefined, { skip: !open });
 
@@ -60,20 +68,30 @@ const AddDocumentModal: React.FC<AddDocumentModalProps> = ({ open, onClose }) =>
 
     if (!open) return null;
 
+    const applySelectedFile = (file: File) => {
+        const { error } = validateDocumentOrImageFile(file, true);
+        if (error) {
+            setUploadError(error);
+            setSelectedFile(null);
+            return;
+        }
+        setSelectedFile(file);
+        setUploadError(null);
+    };
+
     const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
         const file = e.target.files?.[0];
         if (file) {
-            setSelectedFile(file);
-            setUploadError(null);
+            applySelectedFile(file);
         }
+        e.target.value = '';
     };
 
     const handleDrop = (e: React.DragEvent<HTMLLabelElement>) => {
         e.preventDefault();
         const file = e.dataTransfer.files?.[0];
         if (file) {
-            setSelectedFile(file);
-            setUploadError(null);
+            applySelectedFile(file);
         }
     };
 
@@ -84,15 +102,27 @@ const AddDocumentModal: React.FC<AddDocumentModalProps> = ({ open, onClose }) =>
             return;
         }
 
+        const { error: validationError } = validateDocumentOrImageFile(selectedFile, true);
+        if (validationError) {
+            setUploadError(validationError);
+            return;
+        }
+
         try {
             setIsUploading(true);
             setUploadError(null);
 
-            // Step 1: Upload file to CDN via the /api/v1/upload endpoint
+            // Step 1: Upload PDF/DOCX/PPTX via POST /api/v1/upload/document,
+            // or images via POST /api/v1/upload
             const formData = new FormData();
             formData.append('files', selectedFile);
-            const uploadRes = await uploadFiles(formData).unwrap();
-            const fileUrl = uploadRes.data.urls[0];
+            const uploadRes = isDocumentFile(selectedFile)
+                ? await uploadDocuments(formData).unwrap()
+                : await uploadFiles(formData).unwrap();
+            const fileUrl = uploadRes.data?.urls?.[0];
+            if (!fileUrl) {
+                throw new Error('Upload succeeded without returning a file URL. Please try again.');
+            }
 
             // Step 2: Submit document with the returned URL
             await uploadDocument({
@@ -107,7 +137,7 @@ const AddDocumentModal: React.FC<AddDocumentModalProps> = ({ open, onClose }) =>
             onClose();
             resetForm();
         } catch (error: any) {
-            setUploadError(error?.data?.message || 'Upload failed. Please try again.');
+            setUploadError(error?.data?.message || error?.message || 'Upload failed. Please try again.');
             console.error('Failed to upload document:', error);
         } finally {
             setIsUploading(false);
@@ -199,7 +229,7 @@ const AddDocumentModal: React.FC<AddDocumentModalProps> = ({ open, onClose }) =>
                                 ref={fileInputRef}
                                 type="file"
                                 className="hidden"
-                                accept=".pdf,.doc,.docx,.xls,.xlsx,.png,.jpg,.jpeg"
+                                accept={ACCEPTED_DOCUMENT_AND_IMAGE_TYPES}
                                 onChange={handleFileChange}
                             />
                             {selectedFile ? (
@@ -222,7 +252,9 @@ const AddDocumentModal: React.FC<AddDocumentModalProps> = ({ open, onClose }) =>
                                         <rect x="6" y="6" width="24" height="24" rx="3" stroke="#CBD5E1" strokeWidth="2" />
                                     </svg>
                                     <span className="text-sm font-medium">Drag & drop or <span className="text-[#0A66B2] underline">browse file</span></span>
-                                    <span className="text-xs text-[#94A3B8]">PDF, Word, Excel, PNG, JPG supported</span>
+                                    <span className="text-xs text-[#94A3B8]">
+                                        PDF, DOCX, PPTX (up to {MAX_DOCUMENT_FILE_SIZE_MB}MB) or PNG, JPG (up to {MAX_IMAGE_FILE_SIZE_MB}MB)
+                                    </span>
                                 </div>
                             )}
                         </label>

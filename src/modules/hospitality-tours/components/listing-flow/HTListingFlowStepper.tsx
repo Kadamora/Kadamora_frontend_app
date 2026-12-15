@@ -14,6 +14,21 @@ import type { CreateHotelPayload } from '../../types/hotels.types';
 import type { CreateArtPayload } from '../../types/arts.types';
 import { useUploadFilesMutation, useUploadVideoMutation } from '@shared/api/upload.api';
 import { showSuccessToast, showErrorToast } from '@shared/components/Toast/Toast';
+import { extractApiErrorMessage } from '../../utils/businessValidation';
+
+function extractUploadedUrls(response: unknown): string[] {
+    if (!response || typeof response !== 'object') return [];
+    const r = response as {
+        data?: { urls?: string[]; url?: string };
+        urls?: string[];
+        url?: string;
+    };
+    if (Array.isArray(r.data?.urls)) return r.data.urls;
+    if (typeof r.data?.url === 'string') return [r.data.url];
+    if (Array.isArray(r.urls)) return r.urls;
+    if (typeof r.url === 'string') return [r.url];
+    return [];
+}
 
 // Steps
 import BasicInfoStep from './steps/BasicInfoStep';
@@ -226,6 +241,91 @@ const FlowContent: React.FC<{
         if (!isFirst && !isSubmitting) setCurrentIdx((i) => i - 1);
     };
 
+    const validateListingMedia = (sectionLabel = 'Media & Gallery'): boolean => {
+        if (!state.coverPhoto && !state.coverPhotoUrl) {
+            showErrorToast(
+                'Validation Error',
+                `Please select or upload a cover photo in ${sectionLabel}.`,
+            );
+            return false;
+        }
+        if (state.galleryPreviews.length < MIN_GALLERY_PHOTOS) {
+            showErrorToast(
+                'Validation Error',
+                `At least ${MIN_GALLERY_PHOTOS} gallery photos are required (currently ${state.galleryPreviews.length}).`,
+            );
+            return false;
+        }
+        if (state.galleryPreviews.length > MAX_GALLERY_PHOTOS) {
+            showErrorToast(
+                'Validation Error',
+                `At most ${MAX_GALLERY_PHOTOS} gallery photos are allowed (currently ${state.galleryPreviews.length}).`,
+            );
+            return false;
+        }
+        return true;
+    };
+
+    const resolveListingMediaUrls = async (): Promise<{
+        coverPhotoUrl: string;
+        galleryPhotoUrls: string[];
+        promotionalVideoUrl?: string;
+    }> => {
+        // 1. Cover photo: reuse existing library URL or upload local File
+        let coverPhotoUrl = state.coverPhotoUrl || '';
+        if (!coverPhotoUrl && state.coverPhoto) {
+            const coverFormData = new FormData();
+            coverFormData.append('files', state.coverPhoto);
+            const coverRes = await uploadFiles(coverFormData).unwrap();
+            coverPhotoUrl = extractUploadedUrls(coverRes)[0] || '';
+        }
+        if (!coverPhotoUrl) {
+            throw new Error('Failed to upload cover photo. Please try again.');
+        }
+
+        // 2. Gallery photos: preserve exact order while uploading only new local files
+        const orderedGallery: string[] = new Array(state.galleryPreviews.length).fill('');
+        const filesToUpload: Array<{ idx: number; file: File }> = [];
+
+        state.galleryPreviews.forEach((item, idx) => {
+            if (item.remoteUrl) {
+                orderedGallery[idx] = item.remoteUrl;
+            } else if (item.file) {
+                filesToUpload.push({ idx, file: item.file });
+            }
+        });
+
+        if (filesToUpload.length > 0) {
+            const galleryFormData = new FormData();
+            filesToUpload.forEach(({ file }) => {
+                galleryFormData.append('files', file);
+            });
+            const galleryRes = await uploadFiles(galleryFormData).unwrap();
+            const uploadedUrls = extractUploadedUrls(galleryRes);
+            if (uploadedUrls.length < filesToUpload.length) {
+                throw new Error('Some gallery photos failed to upload. Please try again.');
+            }
+            filesToUpload.forEach(({ idx }, uploadIdx) => {
+                orderedGallery[idx] = uploadedUrls[uploadIdx];
+            });
+        }
+
+        const galleryPhotoUrls = orderedGallery.filter(
+            (url): url is string => Boolean(url) && url !== coverPhotoUrl,
+        );
+
+        // 3. Promotional video: reuse existing library URL or upload local File
+        let promotionalVideoUrl: string | undefined = state.promotionalVideoUrl || undefined;
+        if (!promotionalVideoUrl && state.promotionalVideo) {
+            const videoFormData = new FormData();
+            videoFormData.append('files', state.promotionalVideo);
+            const videoRes = await uploadVideo(videoFormData).unwrap();
+            promotionalVideoUrl = extractUploadedUrls(videoRes)[0];
+        }
+
+        return { coverPhotoUrl, galleryPhotoUrls, promotionalVideoUrl };
+    };
+
     const handleSubmitDestination = async () => {
         // 1. Validation
         if (!state.name.trim()) {
@@ -244,58 +344,14 @@ const FlowContent: React.FC<{
             showErrorToast('Validation Error', 'Please specify a phone number and email.');
             return;
         }
-        if (!state.coverPhoto) {
-            showErrorToast('Validation Error', 'Please upload a cover photo in Media & Gallery.');
-            return;
-        }
-        if (state.photoGallery.length < MIN_GALLERY_PHOTOS) {
-            showErrorToast(
-                'Validation Error',
-                `At least ${MIN_GALLERY_PHOTOS} gallery photos are required (currently ${state.photoGallery.length}).`
-            );
-            return;
-        }
-        if (state.photoGallery.length > MAX_GALLERY_PHOTOS) {
-            showErrorToast(
-                'Validation Error',
-                `At most ${MAX_GALLERY_PHOTOS} gallery photos are allowed (currently ${state.photoGallery.length}).`
-            );
-            return;
-        }
+        if (!validateListingMedia('Media & Gallery')) return;
 
         setIsSubmitting(true);
         try {
-            // 2. Upload cover photo
-            const coverFormData = new FormData();
-            coverFormData.append('files', state.coverPhoto);
-            const coverRes = await uploadFiles(coverFormData).unwrap();
-            const coverPhotoUrl =
-                coverRes.data?.urls?.[0] || (coverRes as any)?.urls?.[0] || (coverRes as any)?.url || '';
+            const { coverPhotoUrl, galleryPhotoUrls, promotionalVideoUrl } =
+                await resolveListingMediaUrls();
 
-            if (!coverPhotoUrl) {
-                throw new Error('Failed to upload cover photo. Please try again.');
-            }
-
-            // 3. Upload gallery photos
-            const galleryFormData = new FormData();
-            state.photoGallery.forEach((file) => {
-                galleryFormData.append('files', file);
-            });
-            const galleryRes = await uploadFiles(galleryFormData).unwrap();
-            const galleryPhotoUrls =
-                galleryRes.data?.urls || (galleryRes as any)?.urls || [];
-
-            // 4. Upload promotional video if provided
-            let promotionalVideoUrl: string | undefined;
-            if (state.promotionalVideo) {
-                const videoFormData = new FormData();
-                videoFormData.append('files', state.promotionalVideo);
-                const videoRes = await uploadVideo(videoFormData).unwrap();
-                promotionalVideoUrl =
-                    videoRes.data?.urls?.[0] || (videoRes as any)?.urls?.[0] || (videoRes as any)?.url;
-            }
-
-            // 5. Construct payload matching Swagger specification (derive price from Pricing step options)
+            // Construct payload matching Swagger specification (derive price from Pricing step options)
             const pricingAmounts = state.pricingOptions
                 .map((opt) => Number(opt.price))
                 .filter((n) => Number.isFinite(n) && n >= 0);
@@ -337,14 +393,11 @@ const FlowContent: React.FC<{
             showSuccessToast('Listing Published', response.message || 'Listing published successfully');
             resetForm();
             onComplete();
-        } catch (err: any) {
-            const errorMsg =
-                err?.data?.message ||
-                err?.message ||
-                (typeof err?.data?.errors === 'object'
-                    ? Object.values(err.data.errors).flat().join(', ')
-                    : 'Failed to publish listing. Please check your inputs.');
-            showErrorToast('Publish Failed', errorMsg);
+        } catch (err) {
+            showErrorToast(
+                'Publish Failed',
+                extractApiErrorMessage(err, 'Failed to publish listing. Please check your inputs.'),
+            );
         } finally {
             setIsSubmitting(false);
         }
@@ -357,7 +410,7 @@ const FlowContent: React.FC<{
             return;
         }
         if (!state.startDate || !state.startTime) {
-            showErrorToast('Validation Error', 'Please specify the start date and start time in Location & Dates.');
+            showErrorToast('Validation Error', 'Please specify the start date and start time in Location & Contact.');
             return;
         }
         if (!state.eventType?.trim()) {
@@ -365,65 +418,21 @@ const FlowContent: React.FC<{
             return;
         }
         if (!state.city.trim() || !state.address.trim()) {
-            showErrorToast('Validation Error', 'Please specify the venue city and address in Location & Dates.');
+            showErrorToast('Validation Error', 'Please specify the venue city and address in Location & Contact.');
             return;
         }
         if (!state.phone.trim() || !state.email.trim()) {
             showErrorToast('Validation Error', 'Please specify contact phone and email.');
             return;
         }
-        if (!state.coverPhoto) {
-            showErrorToast('Validation Error', 'Please upload a cover photo in Media.');
-            return;
-        }
-        if (state.photoGallery.length < MIN_GALLERY_PHOTOS) {
-            showErrorToast(
-                'Validation Error',
-                `At least ${MIN_GALLERY_PHOTOS} gallery photos are required (currently ${state.photoGallery.length}).`
-            );
-            return;
-        }
-        if (state.photoGallery.length > MAX_GALLERY_PHOTOS) {
-            showErrorToast(
-                'Validation Error',
-                `At most ${MAX_GALLERY_PHOTOS} gallery photos are allowed (currently ${state.photoGallery.length}).`
-            );
-            return;
-        }
+        if (!validateListingMedia('Media')) return;
 
         setIsSubmitting(true);
         try {
-            // 2. Upload cover photo
-            const coverFormData = new FormData();
-            coverFormData.append('files', state.coverPhoto);
-            const coverRes = await uploadFiles(coverFormData).unwrap();
-            const coverPhotoUrl =
-                coverRes.data?.urls?.[0] || (coverRes as any)?.urls?.[0] || (coverRes as any)?.url || '';
+            const { coverPhotoUrl, galleryPhotoUrls, promotionalVideoUrl } =
+                await resolveListingMediaUrls();
 
-            if (!coverPhotoUrl) {
-                throw new Error('Failed to upload cover photo. Please try again.');
-            }
-
-            // 3. Upload gallery photos
-            const galleryFormData = new FormData();
-            state.photoGallery.forEach((file) => {
-                galleryFormData.append('files', file);
-            });
-            const galleryRes = await uploadFiles(galleryFormData).unwrap();
-            const galleryPhotoUrls =
-                galleryRes.data?.urls || (galleryRes as any)?.urls || [];
-
-            // 4. Upload promotional video if provided
-            let promotionalVideoUrl: string | undefined;
-            if (state.promotionalVideo) {
-                const videoFormData = new FormData();
-                videoFormData.append('files', state.promotionalVideo);
-                const videoRes = await uploadVideo(videoFormData).unwrap();
-                promotionalVideoUrl =
-                    videoRes.data?.urls?.[0] || (videoRes as any)?.urls?.[0] || (videoRes as any)?.url;
-            }
-
-            // 5. Construct payload matching Events & Festivals Swagger schema
+            // Construct payload matching Events & Festivals Swagger schema
             const payload: CreateEventPayload = {
                 name: state.name.trim(),
                 eventType: state.eventType || '',
@@ -477,14 +486,11 @@ const FlowContent: React.FC<{
             showSuccessToast('Event Published', response.message || 'Event listing published successfully');
             resetForm();
             onComplete();
-        } catch (err: any) {
-            const errorMsg =
-                err?.data?.message ||
-                err?.message ||
-                (typeof err?.data?.errors === 'object'
-                    ? Object.values(err.data.errors).flat().join(', ')
-                    : 'Failed to publish event. Please check your inputs.');
-            showErrorToast('Publish Failed', errorMsg);
+        } catch (err) {
+            showErrorToast(
+                'Publish Failed',
+                extractApiErrorMessage(err, 'Failed to publish event. Please check your inputs.'),
+            );
         } finally {
             setIsSubmitting(false);
         }
@@ -508,58 +514,14 @@ const FlowContent: React.FC<{
             showErrorToast('Validation Error', 'Please specify contact phone and email.');
             return;
         }
-        if (!state.coverPhoto) {
-            showErrorToast('Validation Error', 'Please upload a cover photo in Media.');
-            return;
-        }
-        if (state.photoGallery.length < MIN_GALLERY_PHOTOS) {
-            showErrorToast(
-                'Validation Error',
-                `At least ${MIN_GALLERY_PHOTOS} gallery photos are required (currently ${state.photoGallery.length}).`
-            );
-            return;
-        }
-        if (state.photoGallery.length > MAX_GALLERY_PHOTOS) {
-            showErrorToast(
-                'Validation Error',
-                `At most ${MAX_GALLERY_PHOTOS} gallery photos are allowed (currently ${state.photoGallery.length}).`
-            );
-            return;
-        }
+        if (!validateListingMedia('Media & Gallery')) return;
 
         setIsSubmitting(true);
         try {
-            // 2. Upload cover photo
-            const coverFormData = new FormData();
-            coverFormData.append('files', state.coverPhoto);
-            const coverRes = await uploadFiles(coverFormData).unwrap();
-            const coverPhotoUrl =
-                coverRes.data?.urls?.[0] || (coverRes as any)?.urls?.[0] || (coverRes as any)?.url || '';
+            const { coverPhotoUrl, galleryPhotoUrls, promotionalVideoUrl } =
+                await resolveListingMediaUrls();
 
-            if (!coverPhotoUrl) {
-                throw new Error('Failed to upload cover photo. Please try again.');
-            }
-
-            // 3. Upload gallery photos
-            const galleryFormData = new FormData();
-            state.photoGallery.forEach((file) => {
-                galleryFormData.append('files', file);
-            });
-            const galleryRes = await uploadFiles(galleryFormData).unwrap();
-            const galleryPhotoUrls =
-                galleryRes.data?.urls || (galleryRes as any)?.urls || [];
-
-            // 4. Upload promotional video if provided
-            let promotionalVideoUrl: string | undefined;
-            if (state.promotionalVideo) {
-                const videoFormData = new FormData();
-                videoFormData.append('files', state.promotionalVideo);
-                const videoRes = await uploadVideo(videoFormData).unwrap();
-                promotionalVideoUrl =
-                    videoRes.data?.urls?.[0] || (videoRes as any)?.urls?.[0] || (videoRes as any)?.url;
-            }
-
-            // 5. Construct payload matching Parks & Nature Swagger schema
+            // Construct payload matching Parks & Nature Swagger schema
             const payload: CreateParkPayload = {
                 name: state.name.trim(),
                 category: state.category || 'game_reserve',
@@ -596,14 +558,11 @@ const FlowContent: React.FC<{
             showSuccessToast('Listing Published', response.message || 'Park listing published successfully');
             resetForm();
             onComplete();
-        } catch (err: any) {
-            const errorMsg =
-                err?.data?.message ||
-                err?.message ||
-                (typeof err?.data?.errors === 'object'
-                    ? Object.values(err.data.errors).flat().join(', ')
-                    : 'Failed to publish park listing. Please check your inputs.');
-            showErrorToast('Publish Failed', errorMsg);
+        } catch (err) {
+            showErrorToast(
+                'Publish Failed',
+                extractApiErrorMessage(err, 'Failed to publish park listing. Please check your inputs.'),
+            );
         } finally {
             setIsSubmitting(false);
         }
@@ -627,58 +586,14 @@ const FlowContent: React.FC<{
             showErrorToast('Validation Error', 'Please specify contact phone and email.');
             return;
         }
-        if (!state.coverPhoto) {
-            showErrorToast('Validation Error', 'Please upload a cover photo in Media.');
-            return;
-        }
-        if (state.photoGallery.length < MIN_GALLERY_PHOTOS) {
-            showErrorToast(
-                'Validation Error',
-                `At least ${MIN_GALLERY_PHOTOS} gallery photos are required (currently ${state.photoGallery.length}).`
-            );
-            return;
-        }
-        if (state.photoGallery.length > MAX_GALLERY_PHOTOS) {
-            showErrorToast(
-                'Validation Error',
-                `At most ${MAX_GALLERY_PHOTOS} gallery photos are allowed (currently ${state.photoGallery.length}).`
-            );
-            return;
-        }
+        if (!validateListingMedia('Media & Gallery')) return;
 
         setIsSubmitting(true);
         try {
-            // 2. Upload cover photo
-            const coverFormData = new FormData();
-            coverFormData.append('files', state.coverPhoto);
-            const coverRes = await uploadFiles(coverFormData).unwrap();
-            const coverPhotoUrl =
-                coverRes.data?.urls?.[0] || (coverRes as any)?.urls?.[0] || (coverRes as any)?.url || '';
+            const { coverPhotoUrl, galleryPhotoUrls, promotionalVideoUrl } =
+                await resolveListingMediaUrls();
 
-            if (!coverPhotoUrl) {
-                throw new Error('Failed to upload cover photo. Please try again.');
-            }
-
-            // 3. Upload gallery photos
-            const galleryFormData = new FormData();
-            state.photoGallery.forEach((file) => {
-                galleryFormData.append('files', file);
-            });
-            const galleryRes = await uploadFiles(galleryFormData).unwrap();
-            const galleryPhotoUrls =
-                galleryRes.data?.urls || (galleryRes as any)?.urls || [];
-
-            // 4. Upload promotional video if provided
-            let promotionalVideoUrl: string | undefined;
-            if (state.promotionalVideo) {
-                const videoFormData = new FormData();
-                videoFormData.append('files', state.promotionalVideo);
-                const videoRes = await uploadVideo(videoFormData).unwrap();
-                promotionalVideoUrl =
-                    videoRes.data?.urls?.[0] || (videoRes as any)?.urls?.[0] || (videoRes as any)?.url;
-            }
-
-            // 5. Construct payload matching Hotels & Resorts Swagger schema
+            // Construct payload matching Hotels & Resorts Swagger schema
             const payload: CreateHotelPayload = {
                 name: state.name.trim(),
                 category: state.category || 'hotel',
@@ -731,14 +646,11 @@ const FlowContent: React.FC<{
             showSuccessToast('Listing Published', response.message || 'Hotel listing published successfully');
             resetForm();
             onComplete();
-        } catch (err: any) {
-            const errorMsg =
-                err?.data?.message ||
-                err?.message ||
-                (typeof err?.data?.errors === 'object'
-                    ? Object.values(err.data.errors).flat().join(', ')
-                    : 'Failed to publish hotel listing. Please check your inputs.');
-            showErrorToast('Publish Failed', errorMsg);
+        } catch (err) {
+            showErrorToast(
+                'Publish Failed',
+                extractApiErrorMessage(err, 'Failed to publish hotel listing. Please check your inputs.'),
+            );
         } finally {
             setIsSubmitting(false);
         }
@@ -776,58 +688,14 @@ const FlowContent: React.FC<{
             showErrorToast('Validation Error', 'Opening time and closing time cannot be the same.');
             return;
         }
-        if (!state.coverPhoto) {
-            showErrorToast('Validation Error', 'Please upload a cover photo in Media.');
-            return;
-        }
-        if (state.photoGallery.length < MIN_GALLERY_PHOTOS) {
-            showErrorToast(
-                'Validation Error',
-                `At least ${MIN_GALLERY_PHOTOS} gallery photos are required (currently ${state.photoGallery.length}).`
-            );
-            return;
-        }
-        if (state.photoGallery.length > MAX_GALLERY_PHOTOS) {
-            showErrorToast(
-                'Validation Error',
-                `At most ${MAX_GALLERY_PHOTOS} gallery photos are allowed (currently ${state.photoGallery.length}).`
-            );
-            return;
-        }
+        if (!validateListingMedia('Media & Gallery')) return;
 
         setIsSubmitting(true);
         try {
-            // 2. Upload cover photo
-            const coverFormData = new FormData();
-            coverFormData.append('files', state.coverPhoto);
-            const coverRes = await uploadFiles(coverFormData).unwrap();
-            const coverPhotoUrl =
-                coverRes.data?.urls?.[0] || (coverRes as any)?.urls?.[0] || (coverRes as any)?.url || '';
+            const { coverPhotoUrl, galleryPhotoUrls, promotionalVideoUrl } =
+                await resolveListingMediaUrls();
 
-            if (!coverPhotoUrl) {
-                throw new Error('Failed to upload cover photo. Please try again.');
-            }
-
-            // 3. Upload gallery photos
-            const galleryFormData = new FormData();
-            state.photoGallery.forEach((file) => {
-                galleryFormData.append('files', file);
-            });
-            const galleryRes = await uploadFiles(galleryFormData).unwrap();
-            const galleryPhotoUrls =
-                galleryRes.data?.urls || (galleryRes as any)?.urls || [];
-
-            // 4. Upload promotional video if provided
-            let promotionalVideoUrl: string | undefined;
-            if (state.promotionalVideo) {
-                const videoFormData = new FormData();
-                videoFormData.append('files', state.promotionalVideo);
-                const videoRes = await uploadVideo(videoFormData).unwrap();
-                promotionalVideoUrl =
-                    videoRes.data?.urls?.[0] || (videoRes as any)?.urls?.[0] || (videoRes as any)?.url;
-            }
-
-            // 5. Construct payload matching Arts & Culture Swagger schema
+            // Construct payload matching Arts & Culture Swagger schema
             const payload: CreateArtPayload = {
                 name: state.name.trim(),
                 category: state.category || 'museum',
@@ -867,14 +735,11 @@ const FlowContent: React.FC<{
             showSuccessToast('Listing Published', response.message || 'Arts & Culture listing published successfully');
             resetForm();
             onComplete();
-        } catch (err: any) {
-            const errorMsg =
-                err?.data?.message ||
-                err?.message ||
-                (typeof err?.data?.errors === 'object'
-                    ? Object.values(err.data.errors).flat().join(', ')
-                    : 'Failed to publish arts & culture listing. Please check your inputs.');
-            showErrorToast('Publish Failed', errorMsg);
+        } catch (err) {
+            showErrorToast(
+                'Publish Failed',
+                extractApiErrorMessage(err, 'Failed to publish arts & culture listing. Please check your inputs.'),
+            );
         } finally {
             setIsSubmitting(false);
         }

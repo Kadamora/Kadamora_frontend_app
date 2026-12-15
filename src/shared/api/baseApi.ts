@@ -99,6 +99,7 @@ export const baseApi = createApi({
         'HospitalityBusiness',
         'HospitalityTimeline',
         'HospitalityTimelineComment',
+        'Media',
     ] as const,
     endpoints: () => ({})
 });

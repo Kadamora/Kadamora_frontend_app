@@ -70,12 +70,20 @@ const createInitialState = (): HTListingFormState => ({
     openingTime: '',
     closingTime: '',
     coverPhoto: null,
+    coverPhotoUrl: null,
     photoGallery: [],
     promotionalVideo: null,
+    promotionalVideoUrl: null,
     coverPhotoPreview: null,
     galleryPreviews: [],
     videoPreview: null,
 });
+
+const revokeBlobUrl = (url: string | null | undefined) => {
+    if (url && url.startsWith('blob:')) {
+        URL.revokeObjectURL(url);
+    }
+};
 
 // ─── Provider ─────────────────────────────────────────────────────────────────
 
@@ -211,11 +219,24 @@ export const HTListingFormProvider: React.FC<ProviderProps> = ({ categoryId, chi
 
     const setCoverPhoto = useCallback((file: File | null) => {
         setFormState((prev) => {
-            if (prev.coverPhotoPreview) URL.revokeObjectURL(prev.coverPhotoPreview);
+            revokeBlobUrl(prev.coverPhotoPreview);
             return {
                 ...prev,
                 coverPhoto: file,
+                coverPhotoUrl: null,
                 coverPhotoPreview: file ? URL.createObjectURL(file) : null,
+            };
+        });
+    }, []);
+
+    const setCoverPhotoUrl = useCallback((url: string | null) => {
+        setFormState((prev) => {
+            revokeBlobUrl(prev.coverPhotoPreview);
+            return {
+                ...prev,
+                coverPhoto: null,
+                coverPhotoUrl: url,
+                coverPhotoPreview: url,
             };
         });
     }, []);
@@ -233,37 +254,78 @@ export const HTListingFormProvider: React.FC<ProviderProps> = ({ categoryId, chi
         }));
     }, []);
 
+    const addExistingGalleryPhotos = useCallback((urls: string[]) => {
+        setFormState((prev) => {
+            const existingUrls = new Set(
+                prev.galleryPreviews
+                    .map((g) => g.remoteUrl ?? g.previewUrl)
+                    .filter(Boolean),
+            );
+            if (prev.coverPhotoUrl) {
+                existingUrls.add(prev.coverPhotoUrl);
+            }
+
+            const newItems: GalleryItem[] = [];
+            for (const url of urls) {
+                if (!url || existingUrls.has(url)) continue;
+                existingUrls.add(url);
+                newItems.push({
+                    id: crypto.randomUUID(),
+                    remoteUrl: url,
+                    previewUrl: url,
+                });
+            }
+
+            if (newItems.length === 0) return prev;
+            return {
+                ...prev,
+                galleryPreviews: [...prev.galleryPreviews, ...newItems],
+            };
+        });
+    }, []);
+
     const removeGalleryPhoto = useCallback((id: string) => {
         setFormState((prev) => {
             const target = prev.galleryPreviews.find((g) => g.id === id);
-            if (target) URL.revokeObjectURL(target.previewUrl);
+            if (target) revokeBlobUrl(target.previewUrl);
+            const nextPreviews = prev.galleryPreviews.filter((g) => g.id !== id);
             return {
                 ...prev,
-                galleryPreviews: prev.galleryPreviews.filter((g) => g.id !== id),
-                photoGallery: prev.photoGallery.filter((_, i) => {
-                    const idx = prev.galleryPreviews.findIndex((g) => g.id === id);
-                    return i !== idx;
-                }),
+                galleryPreviews: nextPreviews,
+                photoGallery: nextPreviews.flatMap((g) => (g.file ? [g.file] : [])),
             };
         });
     }, []);
 
     const setPromotionalVideo = useCallback((file: File | null) => {
         setFormState((prev) => {
-            if (prev.videoPreview) URL.revokeObjectURL(prev.videoPreview);
+            revokeBlobUrl(prev.videoPreview);
             return {
                 ...prev,
                 promotionalVideo: file,
+                promotionalVideoUrl: null,
                 videoPreview: file ? URL.createObjectURL(file) : null,
+            };
+        });
+    }, []);
+
+    const setPromotionalVideoUrl = useCallback((url: string | null) => {
+        setFormState((prev) => {
+            revokeBlobUrl(prev.videoPreview);
+            return {
+                ...prev,
+                promotionalVideo: null,
+                promotionalVideoUrl: url,
+                videoPreview: url,
             };
         });
     }, []);
 
     const resetForm = useCallback(() => {
         setFormState((prev) => {
-            if (prev.coverPhotoPreview) URL.revokeObjectURL(prev.coverPhotoPreview);
-            if (prev.videoPreview) URL.revokeObjectURL(prev.videoPreview);
-            prev.galleryPreviews.forEach((g) => URL.revokeObjectURL(g.previewUrl));
+            revokeBlobUrl(prev.coverPhotoPreview);
+            revokeBlobUrl(prev.videoPreview);
+            prev.galleryPreviews.forEach((g) => revokeBlobUrl(g.previewUrl));
             return createInitialState();
         });
     }, []);
@@ -290,9 +352,12 @@ export const HTListingFormProvider: React.FC<ProviderProps> = ({ categoryId, chi
             updatePricingOption,
             removePricingOption,
             setCoverPhoto,
+            setCoverPhotoUrl,
             addGalleryPhotos,
+            addExistingGalleryPhotos,
             removeGalleryPhoto,
             setPromotionalVideo,
+            setPromotionalVideoUrl,
             resetForm,
         }),
         [
@@ -301,7 +366,8 @@ export const HTListingFormProvider: React.FC<ProviderProps> = ({ categoryId, chi
             addTicketType, removeTicketType, updateTicketType,
             addRoomType, updateRoomType, removeRoomType,
             addPricingOption, updatePricingOption, removePricingOption,
-            setCoverPhoto, addGalleryPhotos, removeGalleryPhoto, setPromotionalVideo, resetForm,
+            setCoverPhoto, setCoverPhotoUrl, addGalleryPhotos, addExistingGalleryPhotos,
+            removeGalleryPhoto, setPromotionalVideo, setPromotionalVideoUrl, resetForm,
         ],
     );
 
