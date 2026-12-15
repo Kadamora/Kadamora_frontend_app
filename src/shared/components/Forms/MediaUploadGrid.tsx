@@ -1,7 +1,15 @@
 import React, { useRef, useState } from 'react';
 import { FiX, FiPlus, FiPlay } from 'react-icons/fi';
+import type { UploadedMediaItem, UploadedMediaType } from '@shared/api/upload.api';
+import { showErrorToast } from '@shared/components/Toast/Toast';
+import {
+    MAX_IMAGE_FILE_SIZE_BYTES,
+    MAX_IMAGE_FILE_SIZE_MB,
+    filterOversizedImages,
+} from '@shared/utils/mediaValidation';
 import Label from './Label';
 import FileDropzone from './FileDropzone';
+import MediaLibraryModal from './MediaLibraryModal';
 
 export interface MediaPreviewItem {
     url: string;
@@ -14,8 +22,12 @@ export interface MediaUploadGridProps {
     previews?: string[];
     mediaItems?: MediaPreviewItem[];
     onAddFiles: (files: File[]) => void;
+    onSelectExisting?: (items: UploadedMediaItem[]) => void;
     onRemoveImage: (index: number) => void;
     onReorder?: (fromIndex: number, toIndex: number) => void;
+    enableMediaLibrary?: boolean;
+    mediaLibraryType?: UploadedMediaType;
+    excludeUrls?: string[];
     accept?: string;
     dropzoneLabel?: string;
     dropzoneSubtitle?: string;
@@ -30,8 +42,12 @@ export default function MediaUploadGrid({
     previews = [],
     mediaItems,
     onAddFiles,
+    onSelectExisting,
     onRemoveImage,
     onReorder,
+    enableMediaLibrary = false,
+    mediaLibraryType,
+    excludeUrls = [],
     accept = 'image/*',
     dropzoneLabel,
     dropzoneSubtitle,
@@ -41,6 +57,7 @@ export default function MediaUploadGrid({
     maxFiles = 10,
 }: MediaUploadGridProps) {
     const fileInputRef = useRef<HTMLInputElement>(null);
+    const [isLibraryOpen, setIsLibraryOpen] = useState(false);
     const [draggedIndex, setDraggedIndex] = useState<number | null>(null);
     const [dragOverIndex, setDragOverIndex] = useState<number | null>(null);
 
@@ -51,11 +68,27 @@ export default function MediaUploadGrid({
             type: 'image' as const,
         }));
 
+    const remainingSlots = Math.max(0, maxFiles - items.length);
+
     const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
         if (e.target.files && e.target.files.length > 0) {
-            const selectedFiles = Array.from(e.target.files);
-            onAddFiles(selectedFiles);
+            const rawFiles = Array.from(e.target.files);
             e.target.value = '';
+
+            const { validFiles, oversizedFiles } = filterOversizedImages(
+                rawFiles,
+                MAX_IMAGE_FILE_SIZE_BYTES,
+            );
+            if (oversizedFiles.length > 0) {
+                const names = oversizedFiles.map((f) => f.name).join(', ');
+                showErrorToast(
+                    'Image Size Exceeded',
+                    `${names} exceed${oversizedFiles.length === 1 ? 's' : ''} the ${MAX_IMAGE_FILE_SIZE_MB}MB maximum image size.`,
+                );
+            }
+            if (validFiles.length > 0) {
+                onAddFiles(validFiles);
+            }
         }
     };
 
@@ -90,13 +123,18 @@ export default function MediaUploadGrid({
         <div className="space-y-2 w-full">
             {label && <Label required={required}>{label}</Label>}
 
-            {/* Empty state – full-width drag-and-drop zone */}
+            {/* Empty state – full-width drag-and-drop / library trigger zone */}
             {items.length === 0 ? (
                 <FileDropzone
                     accept={accept}
                     label={dropzoneLabel}
                     subtitle={dropzoneSubtitle}
                     multiple
+                    enableMediaLibrary={enableMediaLibrary}
+                    mediaLibraryType={mediaLibraryType}
+                    excludeUrls={excludeUrls}
+                    maxSelectFromLibrary={remainingSlots}
+                    onSelectExisting={onSelectExisting}
                     onFiles={onAddFiles}
                 />
             ) : (
@@ -168,7 +206,11 @@ export default function MediaUploadGrid({
                     {/* Add Media Tile */}
                     {items.length < maxFiles && (
                         <div
-                            onClick={() => fileInputRef.current?.click()}
+                            onClick={() =>
+                                enableMediaLibrary
+                                    ? setIsLibraryOpen(true)
+                                    : fileInputRef.current?.click()
+                            }
                             className="aspect-video rounded-xl border-2 border-dashed border-slate-200 bg-[#F8FAFC] hover:bg-slate-100/70 hover:border-[#002E62]/40 transition-colors flex flex-col items-center justify-center cursor-pointer text-slate-400 p-2"
                         >
                             <FiPlus className="h-5 w-5 text-slate-400 mb-1" />
@@ -180,15 +222,31 @@ export default function MediaUploadGrid({
                 </div>
             )}
 
-            {/* Hidden File Input */}
-            <input
-                ref={fileInputRef}
-                type="file"
-                multiple
-                accept={accept}
-                onChange={handleFileChange}
-                className="hidden"
-            />
+            {/* Hidden File Input (used when media library is disabled) */}
+            {!enableMediaLibrary && (
+                <input
+                    ref={fileInputRef}
+                    type="file"
+                    multiple
+                    accept={accept}
+                    onChange={handleFileChange}
+                    className="hidden"
+                />
+            )}
+
+            {enableMediaLibrary && (
+                <MediaLibraryModal
+                    isOpen={isLibraryOpen}
+                    onClose={() => setIsLibraryOpen(false)}
+                    mediaType={mediaLibraryType}
+                    multiple
+                    maxSelect={remainingSlots}
+                    accept={accept}
+                    excludeUrls={excludeUrls}
+                    onSelectExisting={onSelectExisting}
+                    onSelectLocalFiles={onAddFiles}
+                />
+            )}
 
             {helperText && (
                 <p className="text-[10px] text-[#52525B] leading-relaxed font-normal pt-1">

@@ -8,7 +8,13 @@ import MediaUploadGrid, { type MediaPreviewItem } from '@shared/components/Forms
 import {
     useUploadFilesMutation,
     useUploadVideoMutation,
+    type UploadedMediaItem,
 } from '@shared/api/upload.api';
+import {
+    MAX_IMAGE_FILE_SIZE_BYTES,
+    MAX_IMAGE_FILE_SIZE_MB,
+    filterOversizedImages,
+} from '@shared/utils/mediaValidation';
 import { showErrorToast, showSuccessToast } from '@shared/components/Toast/Toast';
 import {
     useCreateTimelinePostMutation,
@@ -25,10 +31,18 @@ export interface HTNewPostModalProps {
 }
 
 interface QueuedMediaFile {
-    file: File;
+    file?: File;
+    remoteUrl?: string;
+    name: string;
     previewUrl: string;
     type: 'image' | 'video';
 }
+
+const revokeBlobUrl = (url: string | null | undefined) => {
+    if (url && url.startsWith('blob:')) {
+        URL.revokeObjectURL(url);
+    }
+};
 
 const ACCEPTED_MEDIA_TYPES =
     'image/png,image/jpeg,image/webp,video/mp4,video/quicktime,video/webm';
@@ -88,12 +102,12 @@ export default function HTNewPostModal({
     // Revoke preview object URLs on unmount to avoid memory leaks
     useEffect(() => {
         return () => {
-            queuedMediaRef.current.forEach((item) => URL.revokeObjectURL(item.previewUrl));
+            queuedMediaRef.current.forEach((item) => revokeBlobUrl(item.previewUrl));
         };
     }, []);
 
     const resetForm = () => {
-        queuedMedia.forEach((item) => URL.revokeObjectURL(item.previewUrl));
+        queuedMedia.forEach((item) => revokeBlobUrl(item.previewUrl));
         setTitle('');
         setModule('');
         setContent('');
@@ -117,20 +131,27 @@ export default function HTNewPostModal({
             return;
         }
 
+        const { validFiles, oversizedFiles } = filterOversizedImages(
+            files,
+            MAX_IMAGE_FILE_SIZE_BYTES,
+        );
+
         const nextItems: QueuedMediaFile[] = [];
         const rejectedNames: string[] = [];
 
-        for (const file of files.slice(0, remainingSlots)) {
+        for (const file of validFiles.slice(0, remainingSlots)) {
             const mime = file.type.toLowerCase();
             if (ALLOWED_IMAGE_MIMES.has(mime)) {
                 nextItems.push({
                     file,
+                    name: file.name,
                     previewUrl: URL.createObjectURL(file),
                     type: 'image',
                 });
             } else if (ALLOWED_VIDEO_MIMES.has(mime)) {
                 nextItems.push({
                     file,
+                    name: file.name,
                     previewUrl: URL.createObjectURL(file),
                     type: 'video',
                 });
@@ -139,10 +160,19 @@ export default function HTNewPostModal({
             }
         }
 
+        const errors: string[] = [];
+        if (oversizedFiles.length > 0) {
+            errors.push(
+                `${oversizedFiles.map((f) => f.name).join(', ')} exceed${oversizedFiles.length === 1 ? 's' : ''} the ${MAX_IMAGE_FILE_SIZE_MB}MB maximum image size.`,
+            );
+        }
         if (rejectedNames.length > 0) {
-            setFormError(
+            errors.push(
                 `Unsupported file format (${rejectedNames.join(', ')}). Allowed: PNG, JPG, WebP, MP4, MOV, or WebM.`,
             );
+        }
+        if (errors.length > 0) {
+            setFormError(errors.join(' '));
         }
 
         if (nextItems.length > 0) {
@@ -150,10 +180,40 @@ export default function HTNewPostModal({
         }
     };
 
+    const handleSelectExisting = (items: UploadedMediaItem[]) => {
+        setFormError(null);
+        setQueuedMedia((prev) => {
+            const remainingSlots = MAX_MEDIA_ITEMS - prev.length;
+            if (remainingSlots <= 0) {
+                setFormError(`You can attach up to ${MAX_MEDIA_ITEMS} media items per post.`);
+                return prev;
+            }
+
+            const existingUrls = new Set(
+                prev.map((m) => m.remoteUrl ?? m.previewUrl).filter(Boolean),
+            );
+            const additions: QueuedMediaFile[] = [];
+
+            for (const item of items) {
+                if (additions.length >= remainingSlots) break;
+                if (!item.url || existingUrls.has(item.url)) continue;
+                existingUrls.add(item.url);
+                additions.push({
+                    remoteUrl: item.url,
+                    name: item.originalFilename || 'Library media',
+                    previewUrl: item.url,
+                    type: item.type === 'video' ? 'video' : 'image',
+                });
+            }
+
+            return additions.length > 0 ? [...prev, ...additions] : prev;
+        });
+    };
+
     const handleRemoveMedia = (index: number) => {
         setQueuedMedia((prev) => {
             const target = prev[index];
-            if (target) URL.revokeObjectURL(target.previewUrl);
+            if (target) revokeBlobUrl(target.previewUrl);
             return prev.filter((_, i) => i !== index);
         });
     };
@@ -173,8 +233,16 @@ export default function HTNewPostModal({
             queuedMedia.map((item) => ({
                 url: item.previewUrl,
                 type: item.type,
-                name: item.file.name,
+                name: item.name,
             })),
+        [queuedMedia],
+    );
+
+    const existingRemoteUrls = useMemo(
+        () =>
+            queuedMedia
+                .map((item) => item.remoteUrl)
+                .filter((u): u is string => Boolean(u)),
         [queuedMedia],
     );
 
@@ -220,10 +288,19 @@ export default function HTNewPostModal({
         try {
             const orderedMediaUrls: string[] = new Array(queuedMedia.length).fill('');
 
-            // Upload images in a single batch if present, preserving exact display indices
+            // Reuse already-uploaded library URLs directly without re-uploading
+            queuedMedia.forEach((item, idx) => {
+                if (item.remoteUrl) {
+                    orderedMediaUrls[idx] = item.remoteUrl;
+                }
+            });
+
+            // Upload new local images in a single batch if present, preserving exact display indices
             const imageEntries = queuedMedia
                 .map((item, idx) => ({ item, idx }))
-                .filter(({ item }) => item.type === 'image');
+                .filter((entry): entry is { item: QueuedMediaFile & { file: File }; idx: number } =>
+                    entry.item.type === 'image' && Boolean(entry.item.file),
+                );
 
             if (imageEntries.length > 0) {
                 setUploadStatus(`Uploading ${imageEntries.length} photo(s)...`);
@@ -240,10 +317,12 @@ export default function HTNewPostModal({
                 });
             }
 
-            // Upload videos via POST /api/v1/upload/video, preserving exact display indices
+            // Upload new local videos via POST /api/v1/upload/video, preserving exact display indices
             const videoEntries = queuedMedia
                 .map((item, idx) => ({ item, idx }))
-                .filter(({ item }) => item.type === 'video');
+                .filter((entry): entry is { item: QueuedMediaFile & { file: File }; idx: number } =>
+                    entry.item.type === 'video' && Boolean(entry.item.file),
+                );
 
             for (let i = 0; i < videoEntries.length; i += 1) {
                 const { item, idx } = videoEntries[i];
@@ -361,11 +440,14 @@ export default function HTNewPostModal({
                     label="Upload Media (Photos / Videos)"
                     mediaItems={previewItems}
                     onAddFiles={handleAddFiles}
+                    onSelectExisting={handleSelectExisting}
                     onRemoveImage={handleRemoveMedia}
                     onReorder={handleReorderMedia}
+                    enableMediaLibrary
+                    excludeUrls={existingRemoteUrls}
                     accept={ACCEPTED_MEDIA_TYPES}
-                    dropzoneLabel="Upload photos or videos (up to 10)"
-                    dropzoneSubtitle="PNG, JPG, WebP (min 300×300px) or MP4, MOV, WebM"
+                    dropzoneLabel="Select from library or upload photos & videos (up to 10)"
+                    dropzoneSubtitle={`PNG, JPG, WebP up to ${MAX_IMAGE_FILE_SIZE_MB}MB each, or MP4, MOV, WebM`}
                     addTileLabel="Add Media"
                     maxFiles={MAX_MEDIA_ITEMS}
                     helperText="· Drag items to rearrange their order. The first item will appear as the post thumbnail."

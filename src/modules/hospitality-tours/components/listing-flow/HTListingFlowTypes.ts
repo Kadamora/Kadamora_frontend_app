@@ -58,7 +58,8 @@ export interface PricingOption {
 
 export interface GalleryItem {
     id: string;
-    file: File;
+    file?: File;
+    remoteUrl?: string;
     previewUrl: string;
 }
 
@@ -137,8 +138,10 @@ export interface HTListingFormState {
 
     // Media & Gallery
     coverPhoto: File | null;
+    coverPhotoUrl: string | null;
     photoGallery: File[];
     promotionalVideo: File | null;
+    promotionalVideoUrl: string | null;
     coverPhotoPreview: string | null;
     galleryPreviews: GalleryItem[];
     videoPreview: string | null;

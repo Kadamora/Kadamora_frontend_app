@@ -29,9 +29,12 @@ export interface HTListingFormContextValue {
     updatePricingOption: (id: string, updates: Partial<PricingOption>) => void;
     removePricingOption: (id: string) => void;
     setCoverPhoto: (file: File | null) => void;
+    setCoverPhotoUrl: (url: string | null) => void;
     addGalleryPhotos: (files: File[]) => void;
+    addExistingGalleryPhotos: (urls: string[]) => void;
     removeGalleryPhoto: (id: string) => void;
     setPromotionalVideo: (file: File | null) => void;
+    setPromotionalVideoUrl: (url: string | null) => void;
     resetForm: () => void;
 }
 

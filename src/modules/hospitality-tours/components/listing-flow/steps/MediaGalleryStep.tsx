@@ -1,8 +1,10 @@
+import { useMemo } from 'react';
 import { useHTListingForm } from '../useHTListingForm';
 import { MAX_GALLERY_PHOTOS, MIN_GALLERY_PHOTOS } from '../HTListingFlowTypes';
 import { FiX } from 'react-icons/fi';
 import FileDropzone from '@shared/components/Forms/FileDropzone';
 import Input from '@shared/components/Forms/Input';
+import { MAX_IMAGE_FILE_SIZE_MB } from '@shared/utils/mediaValidation';
 
 export default function MediaGalleryStep() {
     const {
@@ -10,15 +12,36 @@ export default function MediaGalleryStep() {
         state,
         updateField,
         setCoverPhoto,
+        setCoverPhotoUrl,
         addGalleryPhotos,
+        addExistingGalleryPhotos,
         removeGalleryPhoto,
         setPromotionalVideo,
+        setPromotionalVideoUrl,
     } = useHTListingForm();
 
     const showVideoTourLink =
         categoryId === 'events-festivals' ||
         categoryId === 'hotel-resorts' ||
         categoryId === 'arts-culture';
+
+    const galleryRemoteUrls = useMemo(
+        () =>
+            state.galleryPreviews
+                .map((g) => g.remoteUrl)
+                .filter((u): u is string => Boolean(u)),
+        [state.galleryPreviews],
+    );
+
+    const galleryExcludeUrls = useMemo(() => {
+        const urls = [...galleryRemoteUrls];
+        if (state.coverPhotoUrl) {
+            urls.push(state.coverPhotoUrl);
+        }
+        return urls;
+    }, [galleryRemoteUrls, state.coverPhotoUrl]);
+
+    const remainingGallerySlots = Math.max(0, MAX_GALLERY_PHOTOS - state.galleryPreviews.length);
 
     return (
         <div className="space-y-8">
@@ -47,8 +70,16 @@ export default function MediaGalleryStep() {
                     </div>
                 ) : (
                     <FileDropzone
+                        subtitle={`PNG, JPG up to ${MAX_IMAGE_FILE_SIZE_MB}MB — pick from your library or upload`}
                         accept="image/png,image/jpeg,image/webp"
+                        enableMediaLibrary
+                        mediaLibraryType="image"
+                        mediaLibraryTitle="Select or Upload Cover Photo"
+                        excludeUrls={galleryRemoteUrls}
                         onFiles={(files) => setCoverPhoto(files[0])}
+                        onSelectExisting={(items) => {
+                            if (items[0]) setCoverPhotoUrl(items[0].url);
+                        }}
                     />
                 )}
             </div>
@@ -82,10 +113,18 @@ export default function MediaGalleryStep() {
                     </div>
                 )}
                 <FileDropzone
-                    subtitle={`PNG, JPG up to 5MB each (${MIN_GALLERY_PHOTOS}–${MAX_GALLERY_PHOTOS} photos)`}
+                    subtitle={`PNG, JPG up to ${MAX_IMAGE_FILE_SIZE_MB}MB each (${MIN_GALLERY_PHOTOS}–${MAX_GALLERY_PHOTOS} photos)`}
                     accept="image/png,image/jpeg,image/webp"
                     multiple
+                    enableMediaLibrary
+                    mediaLibraryType="image"
+                    mediaLibraryTitle="Select or Upload Gallery Photos"
+                    excludeUrls={galleryExcludeUrls}
+                    maxSelectFromLibrary={remainingGallerySlots}
                     onFiles={addGalleryPhotos}
+                    onSelectExisting={(items) =>
+                        addExistingGalleryPhotos(items.map((item) => item.url))
+                    }
                 />
                 {state.galleryPreviews.length > 0 && (
                     <p className="text-xs text-[#71717A] mt-1">
@@ -125,9 +164,15 @@ export default function MediaGalleryStep() {
                     </div>
                 ) : (
                     <FileDropzone
-                        subtitle="MP4 up to 100MB"
-                        accept="video/mp4,video/mov,video/avi"
+                        subtitle="MP4, MOV or WebM up to 50MB — pick from your library or upload"
+                        accept="video/mp4,video/quicktime,video/webm,video/mov"
+                        enableMediaLibrary
+                        mediaLibraryType="video"
+                        mediaLibraryTitle="Select or Upload Promotional Video"
                         onFiles={(files) => setPromotionalVideo(files[0])}
+                        onSelectExisting={(items) => {
+                            if (items[0]) setPromotionalVideoUrl(items[0].url);
+                        }}
                     />
                 )}
             </div>
