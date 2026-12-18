@@ -7,3 +7,4 @@ export * from './business.api';
 export * from './timeline.api';
 export * from './reviews.api';
 export * from './explore.api';
+export * from './favorites.api';

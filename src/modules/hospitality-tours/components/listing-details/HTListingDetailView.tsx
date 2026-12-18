@@ -12,6 +12,7 @@ import HTDeleteListingModal from './HTDeleteListingModal';
 
 interface HTListingDetailViewProps {
     data: ListingDetailData;
+    onBack?: () => void;
     onEdit?: () => void;
     onDelete?: () => void;
     onAddReview?: (rating: number, comment: string) => Promise<void>;
@@ -19,6 +20,7 @@ interface HTListingDetailViewProps {
 
 export default function HTListingDetailView({
     data,
+    onBack,
     onEdit,
     onDelete,
     onAddReview,
@@ -68,8 +70,9 @@ export default function HTListingDetailView({
                 coverImage={data.coverImage}
                 metadata={data.metadata}
                 countdown={data.countdown}
+                onBack={onBack}
                 onEdit={onEdit}
-                onDelete={handleDeleteClick}
+                onDelete={onDelete ? handleDeleteClick : undefined}
             />
 
             {/* 2. Segmented Pill Tab Navigation with View Post link */}

@@ -10,6 +10,8 @@ interface Props {
     steps: StepDef[];
     currentIdx: number;
     categoryTitle: string;
+    mode?: 'create' | 'edit';
+    onStepClick?: (index: number) => void;
 }
 
 const CircleBullet: React.FC<{ active: boolean; completed: boolean }> = ({ active, completed }) => {
@@ -29,18 +31,28 @@ const CircleBullet: React.FC<{ active: boolean; completed: boolean }> = ({ activ
     );
 };
 
-const HTListingStepsSidebar: React.FC<Props> = ({ steps, currentIdx, categoryTitle }) => {
+const HTListingStepsSidebar: React.FC<Props> = ({
+    steps,
+    currentIdx,
+    categoryTitle,
+    mode = 'create',
+    onStepClick,
+}) => {
+    const isEdit = mode === 'edit';
+
     return (
         <aside className="hidden md:flex w-[36%] shrink-0 h-full bg-white border border-[#E4E4E7] rounded-xl flex-col p-7 overflow-y-auto">
             <div className="mb-8">
                 <p className="text-xs font-semibold text-[#359F6A] uppercase tracking-widest mb-1">
-                    New Listing
+                    {isEdit ? 'Edit Listing' : 'New Listing'}
                 </p>
                 <h1 className="text-[24px] font-bold text-[#002E62] leading-tight">
                     {categoryTitle}
                 </h1>
                 <p className="text-xs sm:text-sm text-[#71717A] mt-1">
-                    Choose the type of listing you want to create on Kadamora and start reaching thousands of travelers
+                    {isEdit
+                        ? 'Update any section below and save your changes whenever you are ready.'
+                        : 'Choose the type of listing you want to create on Kadamora and start reaching thousands of travelers'}
                 </p>
             </div>
 
@@ -49,11 +61,27 @@ const HTListingStepsSidebar: React.FC<Props> = ({ steps, currentIdx, categoryTit
                     const active = idx === currentIdx;
                     const completed = idx < currentIdx;
                     const isLast = idx === steps.length - 1;
+                    const isClickable = Boolean(onStepClick && isEdit);
 
                     return (
                         <div
                             key={step.id}
-                            className={`relative flex items-start gap-4 ${isLast ? '' : 'pb-8'}`}
+                            role={isClickable ? 'button' : undefined}
+                            tabIndex={isClickable ? 0 : undefined}
+                            onClick={isClickable ? () => onStepClick?.(idx) : undefined}
+                            onKeyDown={
+                                isClickable
+                                    ? (e) => {
+                                          if (e.key === 'Enter' || e.key === ' ') {
+                                              e.preventDefault();
+                                              onStepClick?.(idx);
+                                          }
+                                      }
+                                    : undefined
+                            }
+                            className={`relative flex items-start gap-4 ${isLast ? '' : 'pb-8'} ${
+                                isClickable ? 'cursor-pointer group' : ''
+                            }`}
                         >
                             {/* Seamless vertical progress line spanning exact height to the next bullet */}
                             {!isLast && (
@@ -74,7 +102,9 @@ const HTListingStepsSidebar: React.FC<Props> = ({ steps, currentIdx, categoryTit
                             <div className="flex-1 min-w-0 -mt-0.5">
                                 <h3
                                     className={`text-[14px] font-bold mb-1 transition-colors duration-200 ${
-                                        active || completed ? 'text-[#002E62]' : 'text-[#002E62]/75'
+                                        active || completed
+                                            ? 'text-[#002E62]'
+                                            : 'text-[#002E62]/75 group-hover:text-[#002E62]'
                                     }`}
                                 >
                                     {step.title}

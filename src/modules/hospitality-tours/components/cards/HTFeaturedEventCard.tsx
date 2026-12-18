@@ -1,20 +1,26 @@
-import { useState } from 'react';
 import { FiMapPin, FiCalendar, FiClock, FiUsers, FiHeart } from 'react-icons/fi';
 import { FaHeart } from 'react-icons/fa';
 import type { HTFeaturedEventItem } from '../../data/hospitalityLandingData';
+import { useHospitalityFavorite } from '../../hooks/useHospitalityFavorite';
 
 interface HTFeaturedEventCardProps {
     event: HTFeaturedEventItem;
     onViewDetails?: () => void;
+    onFavoriteChange?: (isFavorite: boolean) => void;
     className?: string;
 }
 
 export default function HTFeaturedEventCard({
     event,
     onViewDetails,
+    onFavoriteChange,
     className = '',
 }: HTFeaturedEventCardProps) {
-    const [isFavorite, setIsFavorite] = useState(event.isFavorite ?? false);
+    const { isFavorite, isBusy, toggleFavorite } = useHospitalityFavorite({
+        listingId: event.id,
+        initialIsFavorite: event.isFavorite ?? false,
+        onToggled: onFavoriteChange,
+    });
 
     return (
         <div
@@ -41,9 +47,11 @@ export default function HTFeaturedEventCard({
                         </h3>
                         <button
                             type="button"
-                            onClick={() => setIsFavorite(!isFavorite)}
-                            className="p-1 text-red-500 hover:scale-110 transition-transform cursor-pointer"
-                            aria-label="Save to favorites"
+                            disabled={isBusy}
+                            onClick={toggleFavorite}
+                            className="p-1 text-red-500 hover:scale-110 transition-transform cursor-pointer disabled:opacity-50"
+                            aria-label={isFavorite ? 'Remove from favourites' : 'Save to favourites'}
+                            aria-pressed={isFavorite}
                         >
                             {isFavorite ? (
                                 <FaHeart className="h-4 w-4 text-[#EF4444]" />

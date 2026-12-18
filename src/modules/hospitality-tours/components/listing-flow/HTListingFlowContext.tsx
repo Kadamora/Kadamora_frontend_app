@@ -89,11 +89,27 @@ const revokeBlobUrl = (url: string | null | undefined) => {
 
 interface ProviderProps {
     categoryId: HTCategoryId;
+    initialValues?: Partial<HTListingFormState>;
     children: React.ReactNode;
 }
 
-export const HTListingFormProvider: React.FC<ProviderProps> = ({ categoryId, children }) => {
-    const [formState, setFormState] = useState<HTListingFormState>(createInitialState);
+export const HTListingFormProvider: React.FC<ProviderProps> = ({
+    categoryId,
+    initialValues,
+    children,
+}) => {
+    const [formState, setFormState] = useState<HTListingFormState>(() => {
+        const base = createInitialState();
+        if (!initialValues) return base;
+        return {
+            ...base,
+            ...initialValues,
+            socialMedia: {
+                ...base.socialMedia,
+                ...(initialValues.socialMedia ?? {}),
+            },
+        };
+    });
 
     const updateField = useCallback(<K extends keyof HTListingFormState>(
         key: K,

@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { Link } from 'react-router';
+import { Link, useNavigate } from 'react-router';
 import { useAppSelector } from '@store/hooks';
 import SEO from '@shared/components/SEO/SEO';
 import LandingPageContainer from '@shared/layouts/LandingLayout/LandingPageContainer';
@@ -17,7 +17,17 @@ import { mapExploreCardToDestinationItem } from '../utils/exploreMappers';
 import { mapPublicEventToUpcomingCard } from '../utils/publicEventMappers';
 
 export default function HTHomePage() {
+    const navigate = useNavigate();
     const isAuthenticated = useAppSelector((s) => Boolean(s.auth.accessToken));
+
+    const handleHeroSearch = (query: string) => {
+        const trimmed = query.trim();
+        if (trimmed) {
+            navigate(`/hospitality-tours/explore?search=${encodeURIComponent(trimmed)}`);
+        } else {
+            navigate('/hospitality-tours/explore');
+        }
+    };
 
     // When signed in, show top 4 recommended Explore listings; otherwise show public featured events
     const {
@@ -49,7 +59,7 @@ export default function HTHomePage() {
         <LandingPageContainer
             headerTheme="light"
             navLinks={HT_NAV_LINKS}
-            hero={() => <HTHomeHero />}
+            hero={() => <HTHomeHero onSearch={handleHeroSearch} />}
             heroClassName="bg-transparent"
         >
             <SEO
@@ -100,7 +110,11 @@ export default function HTHomePage() {
                     ) : featuredCards.length > 0 ? (
                         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 animate-fade-in">
                             {featuredCards.map((dest) => (
-                                <HTDestinationCard key={dest.id} item={dest} />
+                                <HTDestinationCard
+                                    key={dest.id}
+                                    item={dest}
+                                    onClick={() => navigate(`/hospitality-tours/explore/${dest.id}`)}
+                                />
                             ))}
                         </div>
                     ) : (

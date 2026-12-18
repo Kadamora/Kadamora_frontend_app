@@ -1,6 +1,7 @@
-import { useEffect, useMemo, useState } from 'react';
-import { Link } from 'react-router';
-import { FiPlus, FiSearch, FiX } from 'react-icons/fi';
+import { useMemo, useState } from 'react';
+import { Link, useNavigate } from 'react-router';
+import { FiPlus } from 'react-icons/fi';
+import { useAppSelector } from '@store/hooks';
 import SEO from '@shared/components/SEO/SEO';
 import LandingPageContainer from '@shared/layouts/LandingLayout/LandingPageContainer';
 import ErrorState from '@shared/components/Feedback/ErrorState';
@@ -64,28 +65,15 @@ function UpcomingCardSkeleton() {
 }
 
 export default function HTEventsPage() {
+    const navigate = useNavigate();
+    const isAuthenticated = useAppSelector((s) => Boolean(s.auth.accessToken));
+
     const [activeTab, setActiveTab] = useState<string>('all');
-    const [searchInput, setSearchInput] = useState('');
-    const [debouncedSearch, setDebouncedSearch] = useState('');
     const [loadedPage, setLoadedPage] = useState(1);
     const [extraEvents, setExtraEvents] = useState<PublicHospitalityEventItem[]>([]);
     const [loadMoreError, setLoadMoreError] = useState<string | null>(null);
 
-    // Debounce search input and reset accumulated pagination when query updates
-    useEffect(() => {
-        const timer = window.setTimeout(() => {
-            const trimmed = searchInput.trim();
-            setDebouncedSearch(trimmed);
-            setLoadedPage(1);
-            setExtraEvents([]);
-            setLoadMoreError(null);
-        }, 300);
-
-        return () => window.clearTimeout(timer);
-    }, [searchInput]);
-
     const subCategoriesParam = activeTab === 'all' ? undefined : activeTab;
-    const searchParam = debouncedSearch || undefined;
 
     // 1. Sub-categories for filter tabs (GET /api/v1/hospitality/listings/events/sub-categories)
     const { data: subCategoriesResponse } = useGetEventSubCategoriesQuery();
@@ -108,7 +96,6 @@ export default function HTEventsPage() {
     } = useGetFeaturedEventsQuery({
         limit: FEATURED_LIMIT,
         subCategories: subCategoriesParam,
-        search: searchParam,
     });
 
     // 3. Upcoming events page 1 (GET /api/v1/hospitality/events)
@@ -122,7 +109,6 @@ export default function HTEventsPage() {
         page: 1,
         limit: UPCOMING_PAGE_LIMIT,
         subCategories: subCategoriesParam,
-        search: searchParam,
     });
 
     const [fetchNextPage, { isFetching: isLoadingMore }] = useLazyGetPublicEventsQuery();
@@ -164,8 +150,6 @@ export default function HTEventsPage() {
 
     const handleClearFilters = () => {
         setActiveTab('all');
-        setSearchInput('');
-        setDebouncedSearch('');
         setLoadedPage(1);
         setExtraEvents([]);
         setLoadMoreError(null);
@@ -181,7 +165,6 @@ export default function HTEventsPage() {
                 page: nextPage,
                 limit: UPCOMING_PAGE_LIMIT,
                 subCategories: subCategoriesParam,
-                search: searchParam,
             }).unwrap();
 
             setExtraEvents((prev) => [...prev, ...(response.data ?? [])]);
@@ -191,7 +174,7 @@ export default function HTEventsPage() {
         }
     };
 
-    const hasActiveFilter = activeTab !== 'all' || Boolean(debouncedSearch);
+    const hasActiveFilter = activeTab !== 'all';
 
     return (
         <LandingPageContainer
@@ -215,21 +198,23 @@ export default function HTEventsPage() {
                             </h1>
                         </div>
 
-                        {/* Right Subtitle & CTA */}
+                        {/* Right Subtitle & Authenticated CTA */}
                         <div className="lg:col-span-5 space-y-5 lg:pl-6">
                             <p className="text-sm text-white/95 leading-relaxed drop-shadow-xs font-normal">
                                 Experience the heart of Nigeria by uncovering its most captivating festivals,
                                 thrilling events, and unforgettable destinations waiting to be explored.
                             </p>
-                            <div>
-                                <Link
-                                    to="/auth/signup"
-                                    className="inline-flex items-center gap-2 bg-[#00D26A] hover:bg-[#00B85C] text-white px-6 py-2.5 rounded-[8px] text-xs sm:text-sm font-medium shadow-md transition-colors"
-                                >
-                                    <FiPlus className="h-4 w-4" />
-                                    <span>List Your Events</span>
-                                </Link>
-                            </div>
+                            {isAuthenticated && (
+                                <div>
+                                    <Link
+                                        to="/hospitality-tours/dashboard/my-listings"
+                                        className="inline-flex items-center gap-2 bg-[#00D26A] hover:bg-[#00B85C] text-white px-6 py-2.5 rounded-[8px] text-xs sm:text-sm font-medium shadow-md transition-colors"
+                                    >
+                                        <FiPlus className="h-4 w-4" />
+                                        <span>List Your Events</span>
+                                    </Link>
+                                </div>
+                            )}
                         </div>
                     </div>
                 </div>
@@ -242,35 +227,13 @@ export default function HTEventsPage() {
             />
 
             <div className="bg-[#FAFCFB] py-14 space-y-10">
-                {/* 1. Sub-Category Filter Tabs & Search Bar */}
-                <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+                {/* 1. Horizontally Scrollable Sub-Category Filter Tabs */}
+                <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
                     <HTFilterTabs
                         tabs={filterTabs}
                         activeTab={activeTab}
                         onTabChange={handleTabChange}
                     />
-
-                    <div className="relative w-full lg:w-80 shrink-0">
-                        <FiSearch className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-[#64748B]" />
-                        <input
-                            type="text"
-                            value={searchInput}
-                            onChange={(e) => setSearchInput(e.target.value)}
-                            placeholder="Search events, cities, states..."
-                            aria-label="Search events and festivals"
-                            className="w-full pl-10 pr-9 py-2.5 bg-white border border-[#E2E8F0] rounded-lg text-xs sm:text-sm text-[#091E42] placeholder:text-[#94A3B8] focus:outline-none focus:ring-2 focus:ring-[#002E62]/20 focus:border-[#002E62] transition-colors"
-                        />
-                        {searchInput && (
-                            <button
-                                type="button"
-                                onClick={() => setSearchInput('')}
-                                aria-label="Clear search"
-                                className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-[#94A3B8] hover:text-[#002E62] transition-colors cursor-pointer"
-                            >
-                                <FiX className="h-3.5 w-3.5" />
-                            </button>
-                        )}
-                    </div>
                 </div>
 
                 {/* 2. Featured Events (2x2 Grid) */}
@@ -293,11 +256,17 @@ export default function HTEventsPage() {
                         />
                     ) : featuredCards.length > 0 ? (
                         <div
-                            key={`featured-${activeTab}-${debouncedSearch}`}
+                            key={`featured-${activeTab}`}
                             className="grid grid-cols-1 lg:grid-cols-2 gap-5 animate-fade-in"
                         >
                             {featuredCards.map((event) => (
-                                <HTFeaturedEventCard key={event.id} event={event} />
+                                <HTFeaturedEventCard
+                                    key={event.id}
+                                    event={event}
+                                    onViewDetails={() =>
+                                        navigate(`/hospitality-tours/explore/${event.id}`)
+                                    }
+                                />
                             ))}
                         </div>
                     ) : (
@@ -306,7 +275,7 @@ export default function HTEventsPage() {
                                 title="No featured events found"
                                 description={
                                     hasActiveFilter
-                                        ? 'Try switching categories or clearing your search query to see more featured events.'
+                                        ? 'Try switching categories to see more featured events.'
                                         : 'Featured events and festivals will appear here as soon as they are published.'
                                 }
                                 action={
@@ -345,12 +314,18 @@ export default function HTEventsPage() {
                         />
                     ) : upcomingCards.length > 0 ? (
                         <div
-                            key={`upcoming-${activeTab}-${debouncedSearch}`}
+                            key={`upcoming-${activeTab}`}
                             className="space-y-8 animate-fade-in"
                         >
                             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
                                 {upcomingCards.map((dest) => (
-                                    <HTDestinationCard key={dest.id} item={dest} />
+                                    <HTDestinationCard
+                                        key={dest.id}
+                                        item={dest}
+                                        onClick={() =>
+                                            navigate(`/hospitality-tours/explore/${dest.id}`)
+                                        }
+                                    />
                                 ))}
                             </div>
 
@@ -379,7 +354,7 @@ export default function HTEventsPage() {
                                 title="No upcoming events yet"
                                 description={
                                     hasActiveFilter
-                                        ? 'No upcoming events matched your selected filter. Try a different category or keyword.'
+                                        ? 'No upcoming events matched your selected category. Try another category.'
                                         : 'Upcoming festivals and events will show up here once published.'
                                 }
                                 action={

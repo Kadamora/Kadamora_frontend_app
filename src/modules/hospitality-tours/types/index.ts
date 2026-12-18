@@ -7,6 +7,7 @@ export * from './business.types';
 export * from './timeline.types';
 export * from './reviews.types';
 export * from './explore.types';
+export * from './favorites.types';
 
 export type BookingStatus = "Confirmed" | "Pending" | "Cancelled";
 export type TransactionStatus = "Completed" | "Pending" | "Failed";

@@ -1,13 +1,28 @@
 import React, { useState } from 'react';
-import { HTListingFormProvider, type HTCategoryId } from './HTListingFlowContext';
+import { HTListingFormProvider, type HTCategoryId, type HTListingFormState } from './HTListingFlowContext';
 import { MAX_GALLERY_PHOTOS, MIN_GALLERY_PHOTOS } from './HTListingFlowTypes';
 import HTListingStepsSidebar, { type StepDef } from './HTListingStepsSidebar';
 import { useHTListingForm } from './useHTListingForm';
-import { useCreateDestinationListingMutation } from '../../api/destinations.api';
-import { useCreateEventListingMutation } from '../../api/events.api';
-import { useCreateParkListingMutation } from '../../api/parks.api';
-import { useCreateHotelListingMutation } from '../../api/hotels.api';
-import { useCreateArtListingMutation } from '../../api/arts.api';
+import {
+    useCreateDestinationListingMutation,
+    useUpdateDestinationListingMutation,
+} from '../../api/destinations.api';
+import {
+    useCreateEventListingMutation,
+    useUpdateEventListingMutation,
+} from '../../api/events.api';
+import {
+    useCreateParkListingMutation,
+    useUpdateParkListingMutation,
+} from '../../api/parks.api';
+import {
+    useCreateHotelListingMutation,
+    useUpdateHotelListingMutation,
+} from '../../api/hotels.api';
+import {
+    useCreateArtListingMutation,
+    useUpdateArtListingMutation,
+} from '../../api/arts.api';
 import type { CreateEventPayload } from '../../types/events.types';
 import type { CreateParkPayload } from '../../types/parks.types';
 import type { CreateHotelPayload } from '../../types/hotels.types';
@@ -209,6 +224,9 @@ const StepPanel: React.FC<{ stepId: string }> = ({ stepId }) => {
 
 interface HTListingFlowStepperProps {
     categoryId: HTCategoryId;
+    mode?: 'create' | 'edit';
+    listingId?: string;
+    initialValues?: Partial<HTListingFormState>;
     onComplete: () => void;
     onCancel: () => void;
 }
@@ -217,19 +235,27 @@ interface HTListingFlowStepperProps {
 
 const FlowContent: React.FC<{
     categoryId: HTCategoryId;
+    mode: 'create' | 'edit';
+    listingId?: string;
     onComplete: () => void;
     onCancel: () => void;
-}> = ({ categoryId, onComplete, onCancel }) => {
+}> = ({ categoryId, mode, listingId, onComplete, onCancel }) => {
+    const isEditMode = mode === 'edit' && Boolean(listingId);
     const steps = STEPS_BY_CATEGORY[categoryId];
     const [currentIdx, setCurrentIdx] = useState(0);
     const [isSubmitting, setIsSubmitting] = useState(false);
 
     const { state, resetForm } = useHTListingForm();
     const [createDestination] = useCreateDestinationListingMutation();
+    const [updateDestination] = useUpdateDestinationListingMutation();
     const [createEvent] = useCreateEventListingMutation();
+    const [updateEvent] = useUpdateEventListingMutation();
     const [createPark] = useCreateParkListingMutation();
+    const [updatePark] = useUpdateParkListingMutation();
     const [createHotel] = useCreateHotelListingMutation();
+    const [updateHotel] = useUpdateHotelListingMutation();
     const [createArt] = useCreateArtListingMutation();
+    const [updateArt] = useUpdateArtListingMutation();
     const [uploadFiles] = useUploadFilesMutation();
     const [uploadVideo] = useUploadVideoMutation();
 
@@ -249,7 +275,7 @@ const FlowContent: React.FC<{
             );
             return false;
         }
-        if (state.galleryPreviews.length < MIN_GALLERY_PHOTOS) {
+        if (!isEditMode && state.galleryPreviews.length < MIN_GALLERY_PHOTOS) {
             showErrorToast(
                 'Validation Error',
                 `At least ${MIN_GALLERY_PHOTOS} gallery photos are required (currently ${state.galleryPreviews.length}).`,
@@ -388,15 +414,26 @@ const FlowContent: React.FC<{
                 promotionalVideoUrl,
             };
 
-            const response = await createDestination(payload).unwrap();
+            const response = isEditMode
+                ? await updateDestination({ id: listingId!, payload }).unwrap()
+                : await createDestination(payload).unwrap();
 
-            showSuccessToast('Listing Published', response.message || 'Listing published successfully');
-            resetForm();
+            showSuccessToast(
+                isEditMode ? 'Listing Updated' : 'Listing Published',
+                response.message ||
+                    (isEditMode ? 'Listing updated successfully' : 'Listing published successfully'),
+            );
+            if (!isEditMode) resetForm();
             onComplete();
         } catch (err) {
             showErrorToast(
-                'Publish Failed',
-                extractApiErrorMessage(err, 'Failed to publish listing. Please check your inputs.'),
+                isEditMode ? 'Update Failed' : 'Publish Failed',
+                extractApiErrorMessage(
+                    err,
+                    isEditMode
+                        ? 'Failed to update listing. Please check your inputs.'
+                        : 'Failed to publish listing. Please check your inputs.',
+                ),
             );
         } finally {
             setIsSubmitting(false);
@@ -481,15 +518,28 @@ const FlowContent: React.FC<{
                         : undefined,
             };
 
-            const response = await createEvent(payload).unwrap();
+            const response = isEditMode
+                ? await updateEvent({ id: listingId!, payload }).unwrap()
+                : await createEvent(payload).unwrap();
 
-            showSuccessToast('Event Published', response.message || 'Event listing published successfully');
-            resetForm();
+            showSuccessToast(
+                isEditMode ? 'Event Updated' : 'Event Published',
+                response.message ||
+                    (isEditMode
+                        ? 'Event listing updated successfully'
+                        : 'Event listing published successfully'),
+            );
+            if (!isEditMode) resetForm();
             onComplete();
         } catch (err) {
             showErrorToast(
-                'Publish Failed',
-                extractApiErrorMessage(err, 'Failed to publish event. Please check your inputs.'),
+                isEditMode ? 'Update Failed' : 'Publish Failed',
+                extractApiErrorMessage(
+                    err,
+                    isEditMode
+                        ? 'Failed to update event. Please check your inputs.'
+                        : 'Failed to publish event. Please check your inputs.',
+                ),
             );
         } finally {
             setIsSubmitting(false);
@@ -553,15 +603,28 @@ const FlowContent: React.FC<{
                         : undefined,
             };
 
-            const response = await createPark(payload).unwrap();
+            const response = isEditMode
+                ? await updatePark({ id: listingId!, payload }).unwrap()
+                : await createPark(payload).unwrap();
 
-            showSuccessToast('Listing Published', response.message || 'Park listing published successfully');
-            resetForm();
+            showSuccessToast(
+                isEditMode ? 'Listing Updated' : 'Listing Published',
+                response.message ||
+                    (isEditMode
+                        ? 'Park listing updated successfully'
+                        : 'Park listing published successfully'),
+            );
+            if (!isEditMode) resetForm();
             onComplete();
         } catch (err) {
             showErrorToast(
-                'Publish Failed',
-                extractApiErrorMessage(err, 'Failed to publish park listing. Please check your inputs.'),
+                isEditMode ? 'Update Failed' : 'Publish Failed',
+                extractApiErrorMessage(
+                    err,
+                    isEditMode
+                        ? 'Failed to update park listing. Please check your inputs.'
+                        : 'Failed to publish park listing. Please check your inputs.',
+                ),
             );
         } finally {
             setIsSubmitting(false);
@@ -641,15 +704,28 @@ const FlowContent: React.FC<{
                 additionalNote: (state.additionalNote || state.extraPolicies || '').trim() || undefined,
             };
 
-            const response = await createHotel(payload).unwrap();
+            const response = isEditMode
+                ? await updateHotel({ id: listingId!, payload }).unwrap()
+                : await createHotel(payload).unwrap();
 
-            showSuccessToast('Listing Published', response.message || 'Hotel listing published successfully');
-            resetForm();
+            showSuccessToast(
+                isEditMode ? 'Listing Updated' : 'Listing Published',
+                response.message ||
+                    (isEditMode
+                        ? 'Hotel listing updated successfully'
+                        : 'Hotel listing published successfully'),
+            );
+            if (!isEditMode) resetForm();
             onComplete();
         } catch (err) {
             showErrorToast(
-                'Publish Failed',
-                extractApiErrorMessage(err, 'Failed to publish hotel listing. Please check your inputs.'),
+                isEditMode ? 'Update Failed' : 'Publish Failed',
+                extractApiErrorMessage(
+                    err,
+                    isEditMode
+                        ? 'Failed to update hotel listing. Please check your inputs.'
+                        : 'Failed to publish hotel listing. Please check your inputs.',
+                ),
             );
         } finally {
             setIsSubmitting(false);
@@ -730,36 +806,53 @@ const FlowContent: React.FC<{
                         : undefined,
             };
 
-            const response = await createArt(payload).unwrap();
+            const response = isEditMode
+                ? await updateArt({ id: listingId!, payload }).unwrap()
+                : await createArt(payload).unwrap();
 
-            showSuccessToast('Listing Published', response.message || 'Arts & Culture listing published successfully');
-            resetForm();
+            showSuccessToast(
+                isEditMode ? 'Listing Updated' : 'Listing Published',
+                response.message ||
+                    (isEditMode
+                        ? 'Arts & Culture listing updated successfully'
+                        : 'Arts & Culture listing published successfully'),
+            );
+            if (!isEditMode) resetForm();
             onComplete();
         } catch (err) {
             showErrorToast(
-                'Publish Failed',
-                extractApiErrorMessage(err, 'Failed to publish arts & culture listing. Please check your inputs.'),
+                isEditMode ? 'Update Failed' : 'Publish Failed',
+                extractApiErrorMessage(
+                    err,
+                    isEditMode
+                        ? 'Failed to update arts & culture listing. Please check your inputs.'
+                        : 'Failed to publish arts & culture listing. Please check your inputs.',
+                ),
             );
         } finally {
             setIsSubmitting(false);
         }
     };
 
+    const submitCurrentCategory = () => {
+        if (categoryId === 'cities-destinations') {
+            handleSubmitDestination();
+        } else if (categoryId === 'events-festivals') {
+            handleSubmitEvent();
+        } else if (categoryId === 'parks-nature') {
+            handleSubmitPark();
+        } else if (categoryId === 'hotel-resorts') {
+            handleSubmitHotel();
+        } else if (categoryId === 'arts-culture') {
+            handleSubmitArt();
+        } else {
+            onComplete();
+        }
+    };
+
     const goNext = () => {
         if (isLast) {
-            if (categoryId === 'cities-destinations') {
-                handleSubmitDestination();
-            } else if (categoryId === 'events-festivals') {
-                handleSubmitEvent();
-            } else if (categoryId === 'parks-nature') {
-                handleSubmitPark();
-            } else if (categoryId === 'hotel-resorts') {
-                handleSubmitHotel();
-            } else if (categoryId === 'arts-culture') {
-                handleSubmitArt();
-            } else {
-                onComplete();
-            }
+            submitCurrentCategory();
         } else {
             setCurrentIdx((i) => i + 1);
         }
@@ -772,12 +865,16 @@ const FlowContent: React.FC<{
                 steps={steps}
                 currentIdx={currentIdx}
                 categoryTitle={CATEGORY_TITLES[categoryId]}
+                mode={mode}
+                onStepClick={(idx) => {
+                    if (!isSubmitting) setCurrentIdx(idx);
+                }}
             />
 
             {/* ── Right: Form content ── */}
             <div className="flex-1 flex flex-col min-h-0 bg-white rounded-[8px] border border-[#E4E4E7]">
-                {/* Mobile header */}
-                <div className="md:hidden flex items-center justify-between px-6 py-4 border-b border-[#E2E8F0]">
+                {/* Top bar (Mobile + Edit Mode Cancel) */}
+                <div className={`${isEditMode ? 'flex' : 'flex md:hidden'} items-center justify-between px-6 md:px-10 py-4 border-b border-[#E2E8F0]`}>
                     <div>
                         <p className="text-xs text-[#71717A]">
                             Step {currentIdx + 1} of {steps.length}
@@ -788,7 +885,7 @@ const FlowContent: React.FC<{
                         type="button"
                         onClick={onCancel}
                         disabled={isSubmitting}
-                        className="text-sm text-[#71717A] hover:text-[#002E62] transition-colors cursor-pointer disabled:opacity-50"
+                        className="px-3.5 py-1.5 rounded-lg border border-slate-200 text-xs sm:text-sm font-medium text-[#52525B] hover:text-[#002E62] hover:bg-slate-50 transition-colors cursor-pointer disabled:opacity-50"
                     >
                         Cancel
                     </button>
@@ -801,7 +898,7 @@ const FlowContent: React.FC<{
 
                 {/* Navigation footer */}
                 <div className="shrink-0 border-t border-[#E2E8F0] bg-white px-6 md:px-10 py-4">
-                    <div className="flex items-center justify-between gap-3">
+                    <div className="flex flex-wrap items-center justify-between gap-3">
                         <button
                             type="button"
                             onClick={goPrev}
@@ -815,23 +912,47 @@ const FlowContent: React.FC<{
                             Previous
                         </button>
 
-                        <button
-                            type="button"
-                            onClick={goNext}
-                            disabled={isSubmitting}
-                            className="px-6 py-2.5 rounded-lg bg-[#002E62] text-white text-[14px] font-semibold transition-colors hover:bg-[#072440] focus:outline-none focus:ring-2 focus:ring-[#002E62]/70 focus:ring-offset-2 cursor-pointer disabled:opacity-70 disabled:cursor-wait flex items-center gap-2"
-                        >
-                            {isSubmitting ? (
-                                <>
-                                    <span className="h-4 w-4 rounded-full border-2 border-white/70 border-t-white animate-spin" />
-                                    <span>Publishing...</span>
-                                </>
-                            ) : isLast ? (
-                                'Submit'
-                            ) : (
-                                'Save & Continue'
+                        <div className="flex items-center gap-3">
+                            {isEditMode && !isLast && (
+                                <button
+                                    type="button"
+                                    onClick={submitCurrentCategory}
+                                    disabled={isSubmitting}
+                                    className="px-5 py-2.5 rounded-lg bg-[#00A63E] hover:bg-[#008F35] text-white text-[14px] font-semibold transition-colors cursor-pointer disabled:opacity-70 disabled:cursor-wait flex items-center gap-2"
+                                >
+                                    {isSubmitting ? (
+                                        <>
+                                            <span className="h-4 w-4 rounded-full border-2 border-white/70 border-t-white animate-spin" />
+                                            <span>Saving...</span>
+                                        </>
+                                    ) : (
+                                        'Save Changes'
+                                    )}
+                                </button>
                             )}
-                        </button>
+
+                            <button
+                                type="button"
+                                onClick={goNext}
+                                disabled={isSubmitting}
+                                className="px-6 py-2.5 rounded-lg bg-[#002E62] text-white text-[14px] font-semibold transition-colors hover:bg-[#072440] focus:outline-none focus:ring-2 focus:ring-[#002E62]/70 focus:ring-offset-2 cursor-pointer disabled:opacity-70 disabled:cursor-wait flex items-center gap-2"
+                            >
+                                {isSubmitting ? (
+                                    <>
+                                        <span className="h-4 w-4 rounded-full border-2 border-white/70 border-t-white animate-spin" />
+                                        <span>{isEditMode ? 'Saving...' : 'Publishing...'}</span>
+                                    </>
+                                ) : isLast ? (
+                                    isEditMode ? (
+                                        'Save Changes'
+                                    ) : (
+                                        'Submit'
+                                    )
+                                ) : (
+                                    isEditMode ? 'Next Step' : 'Save & Continue'
+                                )}
+                            </button>
+                        </div>
                     </div>
                 </div>
             </div>
@@ -843,13 +964,18 @@ const FlowContent: React.FC<{
 
 const HTListingFlowStepper: React.FC<HTListingFlowStepperProps> = ({
     categoryId,
+    mode = 'create',
+    listingId,
+    initialValues,
     onComplete,
     onCancel,
 }) => {
     return (
-        <HTListingFormProvider categoryId={categoryId}>
+        <HTListingFormProvider categoryId={categoryId} initialValues={initialValues}>
             <FlowContent
                 categoryId={categoryId}
+                mode={mode}
+                listingId={listingId}
                 onComplete={onComplete}
                 onCancel={onCancel}
             />
