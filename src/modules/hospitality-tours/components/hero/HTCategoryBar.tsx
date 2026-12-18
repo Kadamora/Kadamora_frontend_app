@@ -1,3 +1,4 @@
+import { useNavigate } from 'react-router';
 import { HT_HERO_CATEGORIES } from '../../data/hospitalityLandingData';
 
 interface HTCategoryBarProps {
@@ -5,6 +6,8 @@ interface HTCategoryBarProps {
 }
 
 export default function HTCategoryBar({ className = '' }: HTCategoryBarProps) {
+    const navigate = useNavigate();
+
     return (
         <div
             className={`bg-white rounded-lg border border-slate-200/80  p-4 sm:p-5 lg:px-8 lg:py-5 max-w-7xl mx-auto w-full shadow-md ${className}`}
@@ -23,6 +26,19 @@ export default function HTCategoryBar({ className = '' }: HTCategoryBarProps) {
                     {HT_HERO_CATEGORIES.map((cat) => (
                         <div
                             key={cat.id}
+                            role="button"
+                            tabIndex={0}
+                            onClick={() =>
+                                navigate(`/hospitality-tours/explore?category=${encodeURIComponent(cat.slug)}`)
+                            }
+                            onKeyDown={(e) => {
+                                if (e.key === 'Enter' || e.key === ' ') {
+                                    e.preventDefault();
+                                    navigate(
+                                        `/hospitality-tours/explore?category=${encodeURIComponent(cat.slug)}`,
+                                    );
+                                }
+                            }}
                             className="group flex flex-col items-start p-1.5 rounded-xl hover:bg-slate-50/80 transition-all cursor-pointer"
                         >
                             <div className="h-9 w-9 rounded-full bg-slate-50 border border-slate-200/80 flex items-center justify-center text-lg shrink-0 group-hover:scale-110 transition-transform mb-2">

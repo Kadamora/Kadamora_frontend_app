@@ -4,6 +4,15 @@ import { useBreadcrumbs } from '@shared/context/BreadcrumbContext';
 import { CATEGORY_DETAILS } from '@modules/hospitality-tours/data/categoryData';
 import { getListingDetailData } from '@modules/hospitality-tours/data/mockListingDetails';
 import HTListingDetailView from '@modules/hospitality-tours/components/listing-details/HTListingDetailView';
+import HTListingFlowStepper from '@modules/hospitality-tours/components/listing-flow/HTListingFlowStepper';
+import type { HTCategoryId } from '@modules/hospitality-tours/components/listing-flow/HTListingFlowTypes';
+import {
+    mapListingDetailToFormState,
+    resolveIsListingCreator,
+    type AnyDashboardListingDetail,
+} from '@modules/hospitality-tours/components/listing-flow/listingFormMappers';
+import { useHospitalityBusinessRole } from '@modules/hospitality-tours/hooks/useHospitalityBusinessRole';
+import { useGetMyBusinessQuery } from '../../api/business.api';
 import type {
     ListingDetailData,
     ListingMetadataBadge,
@@ -41,19 +50,41 @@ import {
     useDeleteArtListingMutation,
     useAddArtReviewMutation,
 } from '../../api/arts.api';
-// } from '../api/arts.api';
 import { showSuccessToast, showErrorToast } from '@shared/components/Toast/Toast';
 import { FiAlertCircle, FiArrowLeft } from 'react-icons/fi';
 
 export default function HTListingDetailPage() {
     const { categoryId, listingId } = useParams<{ categoryId: string; listingId: string }>();
     const navigate = useNavigate();
+    const [isEditing, setIsEditing] = useState(false);
+
+    useEffect(() => {
+        setIsEditing(false);
+    }, [categoryId, listingId]);
+
+    const { user, isAuthenticated, hasBusinessOwnerRole } = useHospitalityBusinessRole();
+    const { data: myBusinessResponse } = useGetMyBusinessQuery(undefined, {
+        skip: !isAuthenticated || !hasBusinessOwnerRole,
+    });
+    const myBusiness = myBusinessResponse?.data ?? null;
 
     const isCitiesDestinations = categoryId === 'cities-destinations';
     const isEventsFestivals = categoryId === 'events-festivals';
     const isParksNature = categoryId === 'parks-nature';
     const isHotelResorts = categoryId === 'hotel-resorts';
     const isArtsCulture = categoryId === 'arts-culture';
+
+    const validCategoryId: HTCategoryId | null = isCitiesDestinations
+        ? 'cities-destinations'
+        : isEventsFestivals
+          ? 'events-festivals'
+          : isParksNature
+            ? 'parks-nature'
+            : isHotelResorts
+              ? 'hotel-resorts'
+              : isArtsCulture
+                ? 'arts-culture'
+                : null;
 
     // Track current timestamp via state + interval so render stays pure and countdown updates live
     const [now, setNow] = useState<number>(() => Date.now());
@@ -72,6 +103,7 @@ export default function HTListingDetailPage() {
         isLoading: isLoadingDestination,
         isError: isDestinationError,
         error: destinationError,
+        refetch: refetchDestination,
     } = useGetDestinationListingByIdQuery(listingId || '', {
         skip: !isCitiesDestinations || !listingId,
     });
@@ -86,6 +118,7 @@ export default function HTListingDetailPage() {
         isLoading: isLoadingEvent,
         isError: isEventError,
         error: eventError,
+        refetch: refetchEvent,
     } = useGetEventListingByIdQuery(listingId || '', {
         skip: !isEventsFestivals || !listingId,
     });
@@ -100,6 +133,7 @@ export default function HTListingDetailPage() {
         isLoading: isLoadingPark,
         isError: isParkError,
         error: parkError,
+        refetch: refetchPark,
     } = useGetParkListingByIdQuery(listingId || '', {
         skip: !isParksNature || !listingId,
     });
@@ -114,6 +148,7 @@ export default function HTListingDetailPage() {
         isLoading: isLoadingHotel,
         isError: isHotelError,
         error: hotelError,
+        refetch: refetchHotel,
     } = useGetHotelListingByIdQuery(listingId || '', {
         skip: !isHotelResorts || !listingId,
     });
@@ -128,6 +163,7 @@ export default function HTListingDetailPage() {
         isLoading: isLoadingArt,
         isError: isArtError,
         error: artError,
+        refetch: refetchArt,
     } = useGetArtListingByIdQuery(listingId || '', {
         skip: !isArtsCulture || !listingId,
     });
@@ -690,6 +726,36 @@ export default function HTListingDetailPage() {
         ? artError
         : undefined;
 
+    const activeRawListing: AnyDashboardListingDetail | null = isCitiesDestinations
+        ? (destinationResponse?.data ?? null)
+        : isEventsFestivals
+          ? (eventResponse?.data ?? null)
+          : isParksNature
+            ? (parkResponse?.data ?? null)
+            : isHotelResorts
+              ? (hotelResponse?.data ?? null)
+              : isArtsCulture
+                ? (artResponse?.data ?? null)
+                : null;
+
+    const isListingCreator = useMemo(
+        () =>
+            resolveIsListingCreator({
+                listing: activeRawListing,
+                currentUserId: user?.id,
+                currentBusinessId: myBusiness?.id,
+                currentBusinessName: myBusiness?.businessName,
+                isAuthenticated,
+                defaultWhenScopedToOwner: true,
+            }),
+        [activeRawListing, user?.id, myBusiness?.id, myBusiness?.businessName, isAuthenticated],
+    );
+
+    const editInitialValues = useMemo(() => {
+        if (!validCategoryId || !activeRawListing) return undefined;
+        return mapListingDetailToFormState(validCategoryId, activeRawListing);
+    }, [validCategoryId, activeRawListing]);
+
     // Dynamic breadcrumbs
     useBreadcrumbs(
         useMemo(
@@ -699,14 +765,41 @@ export default function HTListingDetailPage() {
                     label: categoryTitle,
                     path: categoryId ? `/hospitality-tours/dashboard/my-listings/${categoryId}` : undefined,
                 },
-                { label: listingData?.title || 'Listing Details' },
+                {
+                    label: listingData?.title || 'Listing Details',
+                    path:
+                        isEditing && categoryId && listingId
+                            ? `/hospitality-tours/dashboard/my-listings/${categoryId}/${listingId}`
+                            : undefined,
+                },
+                ...(isEditing ? [{ label: 'Edit Listing' }] : []),
             ],
-            [categoryTitle, categoryId, listingData?.title],
+            [categoryTitle, categoryId, listingData?.title, isEditing, listingId],
         ),
     );
 
+    const handleBack = () => {
+        if (categoryId) {
+            navigate(`/hospitality-tours/dashboard/my-listings/${categoryId}`);
+        } else {
+            navigate('/hospitality-tours/dashboard/my-listings');
+        }
+    };
+
     const handleEdit = () => {
-        alert(`Edit flow for "${listingData?.title}" triggered.`);
+        if (!isListingCreator || !activeRawListing) return;
+        setIsEditing(true);
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+    };
+
+    const handleEditComplete = () => {
+        setIsEditing(false);
+        if (isCitiesDestinations) refetchDestination();
+        if (isEventsFestivals) refetchEvent();
+        if (isParksNature) refetchPark();
+        if (isHotelResorts) refetchHotel();
+        if (isArtsCulture) refetchArt();
+        window.scrollTo({ top: 0, behavior: 'smooth' });
     };
 
     const handleDelete = async () => {
@@ -815,11 +908,28 @@ export default function HTListingDetailPage() {
         );
     }
 
+    if (isEditing && validCategoryId && listingId && editInitialValues) {
+        return (
+            <div className="max-w-7xl mx-auto pb-12">
+                <HTListingFlowStepper
+                    key={`edit-${validCategoryId}-${listingId}`}
+                    categoryId={validCategoryId}
+                    mode="edit"
+                    listingId={listingId}
+                    initialValues={editInitialValues}
+                    onComplete={handleEditComplete}
+                    onCancel={() => setIsEditing(false)}
+                />
+            </div>
+        );
+    }
+
     return (
         <HTListingDetailView
             data={listingData}
-            onEdit={handleEdit}
-            onDelete={handleDelete}
+            onBack={handleBack}
+            onEdit={isListingCreator && activeRawListing ? handleEdit : undefined}
+            onDelete={isListingCreator && activeRawListing ? handleDelete : undefined}
             onAddReview={isLiveCategory ? handleAddReview : undefined}
         />
     );

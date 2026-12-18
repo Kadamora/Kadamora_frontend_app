@@ -96,6 +96,7 @@ export const baseApi = createApi({
         'HospitalityHotel',
         'HospitalityArt',
         'HospitalityReview',
+        'HospitalityFavorite',
         'HospitalityBusiness',
         'HospitalityTimeline',
         'HospitalityTimelineComment',

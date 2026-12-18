@@ -1,4 +1,4 @@
-import { FiMapPin, FiCalendar, FiClock, FiUsers, FiEdit2, FiTrash2 } from 'react-icons/fi';
+import { FiMapPin, FiCalendar, FiClock, FiUsers, FiEdit2, FiTrash2, FiArrowLeft } from 'react-icons/fi';
 import type { ListingMetadataBadge, CountdownTimerData } from '../../types/listingDetailsTypes';
 
 interface HTListingHeroBannerProps {
@@ -8,6 +8,7 @@ interface HTListingHeroBannerProps {
     coverImage: string;
     metadata: ListingMetadataBadge[];
     countdown?: CountdownTimerData;
+    onBack?: () => void;
     onEdit?: () => void;
     onDelete?: () => void;
 }
@@ -19,6 +20,7 @@ export default function HTListingHeroBanner({
     coverImage,
     metadata,
     countdown,
+    onBack,
     onEdit,
     onDelete,
 }: HTListingHeroBannerProps) {
@@ -40,10 +42,20 @@ export default function HTListingHeroBanner({
 
     return (
         <div className="space-y-4">
-            {/* Top Bar: Title & Edit/Delete Action Buttons */}
+            {/* Top Bar: Title & Back / Edit / Delete Action Buttons */}
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                 <h1 className="text-2xl sm:text-3xl font-bold text-[#002E62]">{title}</h1>
-                <div className="flex items-center gap-3 self-start sm:self-auto">
+                <div className="flex flex-wrap items-center gap-3 self-start sm:self-auto">
+                    {onBack && (
+                        <button
+                            type="button"
+                            onClick={onBack}
+                            className="inline-flex items-center gap-2 px-4 py-2 text-xs sm:text-sm font-semibold text-[#52525B] bg-white border border-slate-300 rounded-lg hover:bg-slate-50 hover:text-[#002E62] transition-colors shadow-2xs cursor-pointer"
+                        >
+                            <FiArrowLeft className="h-4 w-4" />
+                            <span>Back</span>
+                        </button>
+                    )}
                     {onEdit && (
                         <button
                             type="button"
