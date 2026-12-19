@@ -8,6 +8,7 @@ const ContactUs        = lazy(() => import('../landing/ContactUs'));
 const PropertyListing  = lazy(() => import('../landing/PropertyListing'));
 const PropertyView     = lazy(() => import('../landing/PropertyView'));
 const Blogs            = lazy(() => import('../landing/Blogs/Blogs'));
+const BlogDetailPage   = lazy(() => import('../landing/Blogs/BlogDetailPage'));
 const Pricing          = lazy(() => import('../landing/Pricing/Pricing'));
 
 /** Public / landing routes for the Real Estate vertical */
@@ -21,6 +22,7 @@ export function RealEstateLandingRoutes() {
             <Route path="property-listing" element={<PropertyListing />} />
             <Route path="property-view/:agentId" element={<PropertyView />} />
             <Route path="blogs" element={<Blogs />} />
+            <Route path="blogs/:blogId" element={<BlogDetailPage />} />
             <Route path="pricing" element={<Pricing />} />
         </>
     );

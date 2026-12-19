@@ -1,3 +1,4 @@
+import { useMemo, useState } from 'react';
 import LandingPageContainer from '@shared/layouts/LandingLayout/LandingPageContainer';
 import { Calendar, ChevronLeft, ChevronRight, CheckCircle2 } from 'lucide-react';
 import { Link } from 'react-router';
@@ -55,6 +56,18 @@ interface BlogsProps {
 }
 
 export default function Blogs({ navLinks }: BlogsProps = {}) {
+    const [searchQuery, setSearchQuery] = useState('');
+
+    const filteredNews = useMemo(() => {
+        const q = searchQuery.trim().toLowerCase();
+        if (!q) return allNews;
+        return allNews.filter(
+            (item) =>
+                item.title.toLowerCase().includes(q) ||
+                item.excerpt.toLowerCase().includes(q),
+        );
+    }, [searchQuery]);
+
     return (
         <LandingPageContainer headerTheme="light" navLinks={navLinks}>
             {/* Top Pattern Background Section */}
@@ -93,9 +106,11 @@ export default function Blogs({ navLinks }: BlogsProps = {}) {
                                 <span className="text-[#002E62]">Top Stories</span>
                             </div>
                             
-                            <h2 className="text-[32px] font-bold leading-tight mb-4">
-                                The Future of PropTech: Where Property Meets Technology
-                            </h2>
+                            <Link to="/blogs/featured-proptech" className="block group">
+                                <h2 className="text-[32px] font-bold leading-tight mb-4 group-hover:text-[#4AE095] transition-colors">
+                                    The Future of PropTech: Where Property Meets Technology
+                                </h2>
+                            </Link>
                             <p className="text-gray-300 text-sm leading-relaxed max-w-sm mb-6">
                                 When I first considered transitioning into aesthetic medicine, I realized that becoming an Aesthetic Nurse Practitioner
                             </p>
@@ -122,13 +137,13 @@ export default function Blogs({ navLinks }: BlogsProps = {}) {
                         </div>
                     </div>
                     {/* Image section */}
-                    <div className="w-full md:w-1/2 h-full">
+                    <Link to="/blogs/featured-proptech" className="w-full md:w-1/2 h-full block overflow-hidden">
                         <img 
                             src="https://images.unsplash.com/photo-1497366216548-37526070297c?q=80&w=800&auto=format&fit=crop" 
                             alt="Modern apartment" 
-                            className="w-full h-full object-cover"
+                            className="w-full h-full object-cover hover:scale-105 transition-transform duration-500"
                         />
-                    </div>
+                    </Link>
                 </div>
             </div>
 
@@ -144,11 +159,17 @@ export default function Blogs({ navLinks }: BlogsProps = {}) {
                     <div className="w-full md:w-[350px]">
                         <div className="flex items-center bg-[#F4F4F5] rounded-full p-1 border border-transparent focus-within:border-gray-300 transition-colors overflow-hidden h-12">
                             <input 
-                                type="text" 
+                                type="text"
+                                value={searchQuery}
+                                onChange={(e) => setSearchQuery(e.target.value)}
                                 placeholder="Search for news..." 
                                 className="bg-transparent border-none outline-none flex-1 px-5 text-[14px] text-gray-700 placeholder-gray-400"
                             />
-                            <button className="bg-[#2A344A] text-white px-6 h-full rounded-full text-[14px] font-medium hover:bg-[#2A344A]/90 transition-colors">
+                            <button
+                                type="button"
+                                onClick={() => setSearchQuery((q) => q.trim())}
+                                className="bg-[#2A344A] text-white px-6 h-full rounded-full text-[14px] font-medium hover:bg-[#2A344A]/90 transition-colors"
+                            >
                                 Search
                             </button>
                         </div>
@@ -156,7 +177,7 @@ export default function Blogs({ navLinks }: BlogsProps = {}) {
                 </div>
 
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-                    {allNews.map((news) => (
+                    {filteredNews.map((news) => (
                         <Link 
                             to={`/blogs/${news.id}`} 
                             key={news.id} 

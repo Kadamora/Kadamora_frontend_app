@@ -1,10 +1,16 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { useHTListingForm } from '../useHTListingForm';
 import { MAX_GALLERY_PHOTOS, MIN_GALLERY_PHOTOS } from '../HTListingFlowTypes';
-import { FiX } from 'react-icons/fi';
+import { FiAlertCircle, FiX } from 'react-icons/fi';
 import FileDropzone from '@shared/components/Forms/FileDropzone';
 import Input from '@shared/components/Forms/Input';
-import { MAX_IMAGE_FILE_SIZE_MB } from '@shared/utils/mediaValidation';
+import { showErrorToast } from '@shared/components/Toast/Toast';
+import {
+    MAX_IMAGE_FILE_SIZE_MB,
+    MIN_COVER_PHOTO_HEIGHT,
+    MIN_COVER_PHOTO_WIDTH,
+    validateCoverPhotoSource,
+} from '@shared/utils/mediaValidation';
 
 export default function MediaGalleryStep() {
     const {
@@ -42,6 +48,39 @@ export default function MediaGalleryStep() {
     }, [galleryRemoteUrls, state.coverPhotoUrl]);
 
     const remainingGallerySlots = Math.max(0, MAX_GALLERY_PHOTOS - state.galleryPreviews.length);
+    const [coverError, setCoverError] = useState<string | null>(null);
+
+    const handleCoverFileSelect = async (files: File[]) => {
+        const file = files[0];
+        if (!file) return;
+        const result = await validateCoverPhotoSource(file);
+        if (!result.valid) {
+            const message =
+                result.error ||
+                `Cover photo must be landscape and at least ${MIN_COVER_PHOTO_WIDTH}×${MIN_COVER_PHOTO_HEIGHT}px.`;
+            setCoverError(message);
+            showErrorToast('Invalid Cover Photo', message);
+            return;
+        }
+        setCoverError(null);
+        setCoverPhoto(file);
+    };
+
+    const handleCoverLibrarySelect = async (items: Array<{ url: string }>) => {
+        const item = items[0];
+        if (!item) return;
+        const result = await validateCoverPhotoSource(item.url);
+        if (!result.valid) {
+            const message =
+                result.error ||
+                `Cover photo must be landscape and at least ${MIN_COVER_PHOTO_WIDTH}×${MIN_COVER_PHOTO_HEIGHT}px.`;
+            setCoverError(message);
+            showErrorToast('Invalid Cover Photo', message);
+            return;
+        }
+        setCoverError(null);
+        setCoverPhotoUrl(item.url);
+    };
 
     return (
         <div className="space-y-8">
@@ -61,7 +100,10 @@ export default function MediaGalleryStep() {
                         />
                         <button
                             type="button"
-                            onClick={() => setCoverPhoto(null)}
+                            onClick={() => {
+                                setCoverError(null);
+                                setCoverPhoto(null);
+                            }}
                             className="absolute top-2 right-2 h-8 w-8 rounded-full bg-black/50 flex items-center justify-center text-white hover:bg-black/70 transition-colors cursor-pointer"
                             aria-label="Remove cover photo"
                         >
@@ -70,17 +112,24 @@ export default function MediaGalleryStep() {
                     </div>
                 ) : (
                     <FileDropzone
-                        subtitle={`PNG, JPG up to ${MAX_IMAGE_FILE_SIZE_MB}MB — pick from your library or upload`}
+                        subtitle={`Landscape PNG, JPG (min ${MIN_COVER_PHOTO_WIDTH}×${MIN_COVER_PHOTO_HEIGHT}px), up to ${MAX_IMAGE_FILE_SIZE_MB}MB — pick from your library or upload`}
                         accept="image/png,image/jpeg,image/webp"
                         enableMediaLibrary
                         mediaLibraryType="image"
                         mediaLibraryTitle="Select or Upload Cover Photo"
                         excludeUrls={galleryRemoteUrls}
-                        onFiles={(files) => setCoverPhoto(files[0])}
-                        onSelectExisting={(items) => {
-                            if (items[0]) setCoverPhotoUrl(items[0].url);
-                        }}
+                        onFiles={handleCoverFileSelect}
+                        onSelectExisting={handleCoverLibrarySelect}
                     />
+                )}
+                {coverError && (
+                    <div
+                        role="alert"
+                        className="mt-2 flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700"
+                    >
+                        <FiAlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
+                        <span>{coverError}</span>
+                    </div>
                 )}
             </div>
 

@@ -36,6 +36,7 @@ export interface HTCategoryCardItem {
     description: string;
     icon: string;
     slug: string;
+    dashboardPath: string;
 }
 
 export const HT_NAV_LINKS = [
@@ -49,32 +50,44 @@ export const HT_NAV_LINKS = [
 
 export const HT_HERO_CATEGORIES: HTCategoryCardItem[] = [
     {
-        id: 'festival-seasons',
-        title: 'Festival & Seasons',
+        id: 'cities-destinations',
+        title: 'Cities & Destinations',
+        description: "Discover Nigeria's vibrant cities, landmarks and must-see destinations.",
+        icon: '🏙️',
+        slug: 'destination',
+        dashboardPath: '/hospitality-tours/dashboard/my-listings/cities-destinations',
+    },
+    {
+        id: 'events-festivals',
+        title: 'Festival',
         description: "Celebrate Nigeria's vibrant traditions and colorful festivities.",
         icon: '🎉',
-        slug: 'festivals',
+        slug: 'festival',
+        dashboardPath: '/hospitality-tours/dashboard/my-listings/events-festivals',
     },
     {
-        id: 'cities-parks',
-        title: 'Cities & Parks',
-        description: 'Explore bustling cities and serene parks filled with natural beauty.',
+        id: 'parks-nature',
+        title: 'Park & Nature',
+        description: 'Explore serene parks, waterfalls, hills and wildlife across the country.',
         icon: '🌳',
-        slug: 'parks',
+        slug: 'park',
+        dashboardPath: '/hospitality-tours/dashboard/my-listings/parks-nature',
     },
     {
-        id: 'hotels-resorts',
-        title: 'Hotels & Resorts',
+        id: 'hotel-resorts',
+        title: 'Hotel & Resorts',
         description: 'Relax in top-rated hotels and luxurious resorts across the country.',
         icon: '🏡',
-        slug: 'resorts',
+        slug: 'hotel',
+        dashboardPath: '/hospitality-tours/dashboard/my-listings/hotel-resorts',
     },
     {
         id: 'arts-culture',
-        title: 'Arts & Cultures',
+        title: 'Arts & Culture',
         description: "Experience Nigeria's creative spirit through art, music, and heritage.",
         icon: '🎨',
-        slug: 'culture',
+        slug: 'arts-culture',
+        dashboardPath: '/hospitality-tours/dashboard/my-listings/arts-culture',
     },
 ];
 

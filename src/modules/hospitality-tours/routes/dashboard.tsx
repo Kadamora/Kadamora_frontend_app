@@ -11,6 +11,8 @@ const HTCategoryDetailPage = lazy(() => import('../dashboard/pages/HTCategoryDet
 const HTListingDetailPage = lazy(() => import('../dashboard/pages/HTListingDetailPage'));
 const HTStorybookPage = lazy(() => import('../dashboard/pages/HTStorybookPage'));
 const HTReviewsPage = lazy(() => import('../dashboard/pages/HTReviewsPage'));
+const HTBlogListPage = lazy(() => import('../dashboard/pages/HTBlogListPage'));
+const HTBlogEditorPage = lazy(() => import('../dashboard/pages/HTBlogEditorPage'));
 const HTBookingMgtPage = lazy(() => import('../dashboard/pages/HTBookingMgtPage'));
 const HTCalendarPage = lazy(() => import('../dashboard/pages/HTCalendarPage'));
 const HTSettingsPage = lazy(() => import('../dashboard/pages/HTSettingsPage'));
@@ -37,6 +39,9 @@ export function HospitalityToursDashboardRoutes() {
             <Route path="wallet" element={<HTWalletPage />} />
             <Route path="calendar" element={<HTCalendarPage />} />
             <Route path="reviews" element={<HTReviewsPage />} />
+            <Route path="blog" element={<HTBlogListPage />} />
+            <Route path="blog/create" element={<HTBlogEditorPage />} />
+            <Route path="blog/:blogId/edit" element={<HTBlogEditorPage />} />
             <Route path="settings" element={<HTSettingsPage />} />
             <Route path="storybook" element={<HTStorybookPage />} />
         </Route>
