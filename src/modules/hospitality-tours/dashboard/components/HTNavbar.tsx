@@ -33,8 +33,8 @@ export default function HTNavbar({
     return (
         <header className="sticky top-0 z-20 bg-[#F8FAFC]/90 backdrop-blur-md px-6 py-3 flex items-center justify-between">
             {/* Left Side: Title & Mobile Menu Hamburger & Dynamic Breadcrumbs */}
-            <div className="flex items-center gap-3">
-                <div className="flex lg:hidden">
+            <div className="flex items-center gap-3 min-w-0">
+                <div className="flex lg:hidden shrink-0">
                     <button
                         type="button"
                         onClick={onToggleMobileSidebar}
@@ -47,11 +47,13 @@ export default function HTNavbar({
                     </button>
                 </div>
 
-                <div className="flex flex-col">
-                    <h1 className="text-lg sm:text-lg font-bold text-[#002E62] leading-tight">
+                <div className="flex flex-col min-w-0">
+                    <h1 className="text-lg sm:text-lg font-bold text-[#002E62] leading-tight truncate">
                         {title}
                     </h1>
-                    {breadcrumbs && breadcrumbs.length > 0 && <Breadcrumbs crumbs={breadcrumbs} className="mt-0.5" />}
+                    {breadcrumbs && breadcrumbs.length > 0 && (
+                        <Breadcrumbs crumbs={breadcrumbs} className="mt-0.5" />
+                    )}
                 </div>
             </div>
 

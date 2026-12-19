@@ -2,6 +2,10 @@
 export const MAX_IMAGE_FILE_SIZE_MB = 3;
 export const MAX_IMAGE_FILE_SIZE_BYTES = MAX_IMAGE_FILE_SIZE_MB * 1024 * 1024;
 
+/** Minimum landscape dimensions required by the backend for listing cover photos. */
+export const MIN_COVER_PHOTO_WIDTH = 1200;
+export const MIN_COVER_PHOTO_HEIGHT = 600;
+
 /** Maximum allowed file size & batch count for POST /api/v1/upload/document. */
 export const MAX_DOCUMENT_FILE_SIZE_MB = 10;
 export const MAX_DOCUMENT_FILE_SIZE_BYTES = MAX_DOCUMENT_FILE_SIZE_MB * 1024 * 1024;
@@ -123,4 +127,109 @@ export function formatMediaDuration(seconds?: number | null): string {
     const mins = Math.floor(totalSecs / 60);
     const secs = totalSecs % 60;
     return `${mins}:${String(secs).padStart(2, '0')}`;
+}
+
+export interface ImageDimensions {
+    width: number;
+    height: number;
+}
+
+export interface CoverDimensionValidationResult {
+    valid: boolean;
+    error: string | null;
+    dimensions?: ImageDimensions;
+}
+
+/**
+ * Validates that an image is landscape (width > height) and meets minimum pixel dimensions.
+ */
+export function validateLandscapeCoverDimensions(
+    width: number,
+    height: number,
+    minWidth: number = MIN_COVER_PHOTO_WIDTH,
+    minHeight: number = MIN_COVER_PHOTO_HEIGHT,
+): CoverDimensionValidationResult {
+    if (!width || !height) {
+        return {
+            valid: false,
+            error: 'Could not read image dimensions. Please choose a valid JPG or PNG image.',
+        };
+    }
+
+    if (width <= height) {
+        return {
+            valid: false,
+            dimensions: { width, height },
+            error: `Cover photo must be landscape (wider than tall). Selected image is ${width}×${height}px — please upload a landscape photo at least ${minWidth}×${minHeight}px.`,
+        };
+    }
+
+    if (width < minWidth || height < minHeight) {
+        return {
+            valid: false,
+            dimensions: { width, height },
+            error: `Cover photo is ${width}×${height}px; it must be at least ${minWidth}×${minHeight}px.`,
+        };
+    }
+
+    return { valid: true, error: null, dimensions: { width, height } };
+}
+
+/**
+ * Reads natural pixel dimensions of a local image File.
+ */
+export function getImageDimensionsFromFile(file: File): Promise<ImageDimensions> {
+    return new Promise((resolve, reject) => {
+        const objectUrl = URL.createObjectURL(file);
+        const img = new Image();
+        img.onload = () => {
+            const width = img.naturalWidth;
+            const height = img.naturalHeight;
+            URL.revokeObjectURL(objectUrl);
+            resolve({ width, height });
+        };
+        img.onerror = () => {
+            URL.revokeObjectURL(objectUrl);
+            reject(new Error('Unable to load selected image file.'));
+        };
+        img.src = objectUrl;
+    });
+}
+
+/**
+ * Reads natural pixel dimensions of a remote image URL (e.g. from the Media Library).
+ */
+export function getImageDimensionsFromUrl(url: string): Promise<ImageDimensions> {
+    return new Promise((resolve, reject) => {
+        const img = new Image();
+        img.onload = () => {
+            resolve({ width: img.naturalWidth, height: img.naturalHeight });
+        };
+        img.onerror = () => {
+            reject(new Error('Unable to load image dimensions.'));
+        };
+        img.src = url;
+    });
+}
+
+/**
+ * Validates a local File or remote URL as a landscape cover photo (>= 1200×600px).
+ */
+export async function validateCoverPhotoSource(
+    source: File | string,
+    minWidth: number = MIN_COVER_PHOTO_WIDTH,
+    minHeight: number = MIN_COVER_PHOTO_HEIGHT,
+): Promise<CoverDimensionValidationResult> {
+    try {
+        const dims =
+            typeof source === 'string'
+                ? await getImageDimensionsFromUrl(source)
+                : await getImageDimensionsFromFile(source);
+        return validateLandscapeCoverDimensions(dims.width, dims.height, minWidth, minHeight);
+    } catch {
+        return {
+            valid: false,
+            error: 'Could not verify the cover photo dimensions. Please choose a valid landscape JPG or PNG image.',
+        };
+    }
 }

@@ -8,6 +8,7 @@ const HTBookingPage = lazy(() => import('../landing/HTBookingPage'));
 const HTEventsPage = lazy(() => import('../landing/HTEventsPage'));
 const HTTimelinePage = lazy(() => import('../landing/HTTimelinePage'));
 const HTBlogsPage = lazy(() => import('../landing/HTBlogsPage'));
+const HTBlogDetailPage = lazy(() => import('../landing/HTBlogDetailPage'));
 const HTContactPage = lazy(() => import('../landing/HTContactPage'));
 
 /** Landing routes for the Hospitality & Tours vertical */
@@ -21,6 +22,7 @@ export function HospitalityToursLandingRoutes() {
             <Route path="hospitality-tours/events" element={<HTEventsPage />} />
             <Route path="hospitality-tours/timeline" element={<HTTimelinePage />} />
             <Route path="hospitality-tours/blogs" element={<HTBlogsPage />} />
+            <Route path="hospitality-tours/blogs/:blogId" element={<HTBlogDetailPage />} />
             <Route path="hospitality-tours/contact" element={<HTContactPage />} />
         </>
     );

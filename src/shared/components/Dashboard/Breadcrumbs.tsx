@@ -5,16 +5,23 @@ import type { BreadcrumbItem } from '@shared/context/BreadcrumbContext';
 export interface BreadcrumbsProps {
     crumbs: BreadcrumbItem[];
     className?: string;
+    showOnMobile?: boolean;
 }
 
-/** Renders `A > B > C`; the last crumb (or any crumb without a path) is highlighted, not linked. */
-export default function Breadcrumbs({ crumbs, className = '' }: BreadcrumbsProps) {
+/** Renders `A > B > C`; hidden on mobile screens by default to avoid breaking mobile nav bars. */
+export default function Breadcrumbs({
+    crumbs,
+    className = '',
+    showOnMobile = false,
+}: BreadcrumbsProps) {
     if (!crumbs || crumbs.length === 0) return null;
+
+    const visibilityClass = showOnMobile ? 'flex' : 'hidden md:flex';
 
     return (
         <nav
             aria-label="Breadcrumb"
-            className={`flex items-center gap-1.5 text-xs text-[#71717A] font-medium leading-tight ${className}`}
+            className={`${visibilityClass} items-center gap-1.5 text-xs text-[#71717A] font-medium leading-tight ${className}`}
         >
             {crumbs.map((crumb, idx) => {
                 const isLast = idx === crumbs.length - 1;

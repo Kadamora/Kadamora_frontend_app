@@ -83,6 +83,7 @@ export default function HTDashboardLayout() {
         if (path.includes('/wallet')) return 'Wallet';
         if (path.includes('/calendar')) return 'Calendar';
         if (path.includes('/reviews')) return 'Reviews';
+        if (path.includes('/blog')) return 'Blog';
         if (path.includes('/settings')) return 'Settings';
         return 'Dashboard';
     }, [location.pathname]);
