@@ -12,6 +12,7 @@ interface LandingPageContainerProps {
     headerTheme?: 'dark' | 'light';
     navLinks?: HeaderNavLink[];
     logoSrc?: string;
+    hideHeader?: boolean;
 }
 
 export default function LandingPageContainer({
@@ -21,6 +22,7 @@ export default function LandingPageContainer({
     headerTheme = 'dark',
     navLinks,
     logoSrc,
+    hideHeader = false,
 }: LandingPageContainerProps) {
     const [isSticky, setIsSticky] = useState(false);
     const heroRef = useRef<HTMLDivElement>(null);
@@ -42,7 +44,9 @@ export default function LandingPageContainer({
     return (
         <div className="min-h-screen">
             {/* Header/Navigation */}
-            <Header isSticky={isSticky} hasHero={!!hero} theme={headerTheme} navLinks={navLinks} logoSrc={logoSrc} />
+            {!hideHeader && (
+                <Header isSticky={isSticky} hasHero={!!hero} theme={headerTheme} navLinks={navLinks} logoSrc={logoSrc} />
+            )}
             {hero && (
                 <section ref={heroRef} className={`relative ${heroClassName}`}>
                     {hero()}

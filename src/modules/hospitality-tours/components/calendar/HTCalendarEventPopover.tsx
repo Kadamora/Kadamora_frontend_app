@@ -21,6 +21,11 @@ export default function HTCalendarEventPopover({
 }: HTCalendarEventPopoverProps) {
     if (!event) return null;
 
+    const dateDisplay =
+        event.endDate && event.endDate !== event.date
+            ? `${formatBookingDate(event.date)} – ${formatBookingDate(event.endDate)}`
+            : formatBookingDate(event.date);
+
     return (
         <div
             className="fixed inset-0 z-40 flex items-center justify-center p-4 bg-black/20 backdrop-blur-[1px] animate-fade-in"
@@ -31,13 +36,20 @@ export default function HTCalendarEventPopover({
         >
             <div
                 onClick={(e) => e.stopPropagation()}
-                className="w-full max-w-[340px] bg-white rounded-2xl border border-[#E2E8F0] shadow-[0_14px_40px_-8px_rgba(16,24,40,0.2)] p-5 space-y-4 animate-[fadeScale_.18s_ease-out]"
+                className="w-full max-w-[360px] bg-white rounded-2xl border border-[#E2E8F0] shadow-[0_14px_40px_-8px_rgba(16,24,40,0.2)] p-5 space-y-4 animate-[fadeScale_.18s_ease-out]"
             >
                 {/* Header */}
                 <div className="flex items-start justify-between gap-3">
-                    <h4 className="text-base font-bold text-[#002E62] leading-snug">
-                        {event.title}
-                    </h4>
+                    <div>
+                        <h4 className="text-base font-bold text-[#002E62] leading-snug">
+                            {event.title}
+                        </h4>
+                        {event.listingTypeLabel && (
+                            <p className="text-[11px] font-medium text-[#64748B] mt-0.5">
+                                {event.listingTypeLabel}
+                            </p>
+                        )}
+                    </div>
                     <button
                         type="button"
                         onClick={onClose}
@@ -51,9 +63,15 @@ export default function HTCalendarEventPopover({
                 {/* Details Grid */}
                 <div className="space-y-2.5 text-xs sm:text-[13px]">
                     <div className="flex items-center justify-between gap-3">
+                        <span className="text-[#71717A]">Booking Ref</span>
+                        <span className="font-semibold text-[#002E62] text-right">
+                            {event.bookingId}
+                        </span>
+                    </div>
+                    <div className="flex items-center justify-between gap-3">
                         <span className="text-[#71717A]">Date</span>
                         <span className="font-semibold text-[#002E62] text-right">
-                            {formatBookingDate(event.date)}
+                            {dateDisplay}
                         </span>
                     </div>
                     <div className="flex items-center justify-between gap-3">
@@ -69,14 +87,24 @@ export default function HTCalendarEventPopover({
                         </span>
                     </div>
                     <div className="flex items-center justify-between gap-3">
-                        <span className="text-[#71717A]">Tickets</span>
+                        <span className="text-[#71717A]">Booking Item</span>
                         <span className="font-semibold text-[#002E62] text-right">
                             {event.tickets} × {event.ticketTier}
                         </span>
                     </div>
+                    {typeof event.guestsCount === 'number' && (
+                        <div className="flex items-center justify-between gap-3">
+                            <span className="text-[#71717A]">Guests</span>
+                            <span className="font-semibold text-[#002E62] text-right">
+                                {event.guestsCount}
+                            </span>
+                        </div>
+                    )}
                     <div className="flex items-center justify-between gap-3">
                         <span className="text-[#71717A]">Status</span>
-                        <span className={`font-semibold text-right ${STATUS_TEXT_COLOR[event.status]}`}>
+                        <span
+                            className={`font-semibold text-right ${STATUS_TEXT_COLOR[event.status]}`}
+                        >
                             {event.status}
                         </span>
                     </div>

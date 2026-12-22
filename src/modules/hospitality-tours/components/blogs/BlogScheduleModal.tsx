@@ -1,13 +1,16 @@
 import { useMemo, useState } from 'react';
 import { FiCalendar, FiChevronLeft, FiChevronRight, FiClock, FiX } from 'react-icons/fi';
+import { showErrorToast } from '@shared/components/Toast/Toast';
 import type { HTBlogPost } from '../../types/blogs.types';
 import { countStoryWords } from '../../data/htBlogsData';
+import { buildWatIsoDateTime, parseIsoToWatParts } from '../../utils/blogMappers';
 
 interface BlogScheduleModalProps {
     isOpen: boolean;
     story: HTBlogPost | null;
+    isSubmitting?: boolean;
     onClose: () => void;
-    onConfirm: (scheduledAtIso: string, emailWhenLive: boolean) => void;
+    onConfirm: (scheduledAtWatIso: string, emailWhenLive: boolean) => void;
 }
 
 const TIME_PRESETS = [
@@ -30,7 +33,6 @@ function toTimeLabel(hhmm: string): string {
 
 function buildCalendarDays(year: number, month: number): Array<{ date: Date; inMonth: boolean }> {
     const firstOfMonth = new Date(year, month, 1);
-    // Shift so Monday = 0, Sunday = 6
     const startOffset = (firstOfMonth.getDay() + 6) % 7;
     const daysInMonth = new Date(year, month + 1, 0).getDate();
     const prevMonthLastDay = new Date(year, month, 0).getDate();
@@ -48,24 +50,29 @@ function buildCalendarDays(year: number, month: number): Array<{ date: Date; inM
 export default function BlogScheduleModal({
     isOpen,
     story,
+    isSubmitting = false,
     onClose,
     onConfirm,
 }: BlogScheduleModalProps) {
+    const initialWat = useMemo(() => parseIsoToWatParts(story?.scheduledAt), [story]);
+
     const initialDate = useMemo(() => {
-        if (story?.scheduledAt) {
-            const parsed = new Date(story.scheduledAt);
-            if (!Number.isNaN(parsed.getTime())) return parsed;
+        if (initialWat) {
+            const [y, m, d] = initialWat.date.split('-').map(Number);
+            return new Date(y, (m || 1) - 1, d || 1);
         }
         const d = new Date();
         d.setDate(d.getDate() + 3);
         return d;
-    }, [story]);
+    }, [initialWat]);
 
     const [viewYear, setViewYear] = useState(initialDate.getFullYear());
     const [viewMonth, setViewMonth] = useState(initialDate.getMonth());
     const [selectedDate, setSelectedDate] = useState<Date>(initialDate);
-    const [selectedTime, setSelectedTime] = useState<string>('09:00');
-    const [isCustomTime, setIsCustomTime] = useState(false);
+    const [selectedTime, setSelectedTime] = useState<string>(initialWat?.time || '09:00');
+    const [isCustomTime, setIsCustomTime] = useState<boolean>(
+        Boolean(initialWat?.time && !TIME_PRESETS.some((p) => p.value === initialWat.time)),
+    );
     const [emailWhenLive, setEmailWhenLive] = useState<boolean>(story?.emailWhenLive ?? true);
 
     if (!isOpen || !story) return null;
@@ -108,25 +115,28 @@ export default function BlogScheduleModal({
     });
 
     const handleSubmit = () => {
-        const [hours, minutes] = selectedTime.split(':').map((n) => Number(n) || 0);
-        const combined = new Date(
-            selectedDate.getFullYear(),
-            selectedDate.getMonth(),
-            selectedDate.getDate(),
-            hours,
-            minutes,
-            0,
-            0,
-        );
-        onConfirm(combined.toISOString(), emailWhenLive);
+        const y = selectedDate.getFullYear();
+        const m = String(selectedDate.getMonth() + 1).padStart(2, '0');
+        const d = String(selectedDate.getDate()).padStart(2, '0');
+        const watIso = buildWatIsoDateTime(`${y}-${m}-${d}`, selectedTime);
+        const scheduledMs = new Date(watIso).getTime();
+
+        if (Number.isNaN(scheduledMs) || scheduledMs <= Date.now() + 60_000) {
+            showErrorToast(
+                'Invalid schedule time',
+                'Please choose a date and time at least 1 minute in the future (WAT).',
+            );
+            return;
+        }
+        onConfirm(watIso, emailWhenLive);
     };
 
-    const wordCount = countStoryWords(story.body);
+    const wordCount = story.wordCount ?? countStoryWords(story.body);
 
     return (
         <div
             className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4 animate-fade-in"
-            onClick={onClose}
+            onClick={isSubmitting ? undefined : onClose}
         >
             <div
                 onClick={(e) => e.stopPropagation()}
@@ -142,9 +152,10 @@ export default function BlogScheduleModal({
                     </div>
                     <button
                         type="button"
+                        disabled={isSubmitting}
                         onClick={onClose}
                         aria-label="Close modal"
-                        className="h-8 w-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-500 inline-flex items-center justify-center transition-colors cursor-pointer"
+                        className="h-8 w-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-500 inline-flex items-center justify-center transition-colors cursor-pointer disabled:opacity-50"
                     >
                         <FiX className="h-4 w-4" />
                     </button>
@@ -229,7 +240,7 @@ export default function BlogScheduleModal({
 
                 {/* Time Presets */}
                 <div className="space-y-2">
-                    <p className="text-xs font-semibold text-[#002E62]">Time</p>
+                    <p className="text-xs font-semibold text-[#002E62]">Time (WAT)</p>
                     <div className="flex flex-wrap gap-2">
                         {TIME_PRESETS.map((preset) => {
                             const active = !isCustomTime && selectedTime === preset.value;
@@ -309,18 +320,20 @@ export default function BlogScheduleModal({
                 <div className="flex items-center justify-end gap-3 pt-2 border-t border-slate-100">
                     <button
                         type="button"
+                        disabled={isSubmitting}
                         onClick={onClose}
-                        className="px-4 py-2.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs sm:text-sm font-semibold text-[#475569] transition-colors cursor-pointer"
+                        className="px-4 py-2.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs sm:text-sm font-semibold text-[#475569] transition-colors cursor-pointer disabled:opacity-50"
                     >
                         Cancel
                     </button>
                     <button
                         type="button"
+                        disabled={isSubmitting}
                         onClick={handleSubmit}
-                        className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-[#002E62] hover:bg-[#072440] text-white text-xs sm:text-sm font-semibold transition-colors cursor-pointer"
+                        className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-[#002E62] hover:bg-[#072440] text-white text-xs sm:text-sm font-semibold transition-colors cursor-pointer disabled:opacity-50"
                     >
                         <FiCalendar className="h-4 w-4" />
-                        <span>Schedule story</span>
+                        <span>{isSubmitting ? 'Scheduling...' : 'Schedule story'}</span>
                     </button>
                 </div>
             </div>

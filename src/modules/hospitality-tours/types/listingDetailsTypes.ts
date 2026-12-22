@@ -69,9 +69,16 @@ export interface ListingDetailData {
     // About section content
     aboutTitle?: string; // e.g. "About This Events"
     aboutParagraphs: string[];
+    socialLinks?: {
+        facebookUrl?: string;
+        instagramUrl?: string;
+        twitterUrl?: string;
+    };
     locationMap?: {
         address: string;
         mapImageUrl?: string;
+        latitude?: number | null;
+        longitude?: number | null;
     };
 
     // Features & Amenities

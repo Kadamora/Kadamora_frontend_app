@@ -95,6 +95,7 @@ export default function HTListingDetailView({
                             paragraphs={data.aboutParagraphs}
                             featuresTitle={data.featuresTitle}
                             features={data.features}
+                            socialLinks={data.socialLinks}
                             locationMap={data.locationMap}
                         />
                     )}
