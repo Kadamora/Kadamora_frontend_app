@@ -100,6 +100,10 @@ export const baseApi = createApi({
         'HospitalityBusiness',
         'HospitalityTimeline',
         'HospitalityTimelineComment',
+        'HospitalityBlog',
+        'HospitalityBlogComment',
+        'HospitalityCalendar',
+        'HospitalityBooking',
         'Media',
     ] as const,
     endpoints: () => ({})

@@ -20,7 +20,14 @@ export interface CalendarEventItem {
     category: CalendarCategoryKey;
     /** ISO date string YYYY-MM-DD */
     date: string;
-    /** 0 = Mon .. 4 = Fri for Week grid positioning */
+    /** Inclusive end ISO date string YYYY-MM-DD (for multi-day stays/events) */
+    endDate?: string;
+    /** True when booking has no specific clock time */
+    allDay?: boolean;
+    listingId?: string;
+    listingTypeLabel?: string;
+    guestsCount?: number;
+    /** 0 = Mon .. 6 = Sun for Week grid positioning */
     dayIndex: number;
     spanDays?: number;
     startHour: number;

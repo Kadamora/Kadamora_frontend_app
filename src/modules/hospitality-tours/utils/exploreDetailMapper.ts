@@ -121,7 +121,7 @@ function normalizeSocialUrl(url?: string | null): string | undefined {
     return `https://${trimmed}`;
 }
 
-function extractSocialLinks(raw: {
+export function extractSocialLinks(raw: {
     facebookUrl?: string | null;
     instagramUrl?: string | null;
     twitterUrl?: string | null;

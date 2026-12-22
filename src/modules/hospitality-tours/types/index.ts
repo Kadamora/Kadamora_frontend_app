@@ -9,23 +9,47 @@ export * from './reviews.types';
 export * from './explore.types';
 export * from './favorites.types';
 export * from './blogs.types';
+export * from './calendar.types';
+export * from './bookings.types';
 
 export type BookingStatus = "Confirmed" | "Pending" | "Cancelled";
 export type TransactionStatus = "Completed" | "Pending" | "Failed";
 export type TransactionType = "Deposit" | "Withdraw";
 
 export interface Booking {
+  /** Booking display code (e.g. KDM-2026-0001) */
   id: string;
+  /** Backend booking UUID */
+  bookingUuid?: string;
   guest: string;
   email?: string;
+  phoneNumber?: string | null;
   event: string;
+  listingId?: string;
+  listingType?: string;
+  listingCategory?: string;
   date: string;
+  checkIn?: string | null;
+  checkOut?: string | null;
+  nights?: number | null;
   tickets: number;
+  guestsCount?: number | null;
   ticketTier?: string;
+  unitPrice?: number;
+  subtotal?: number;
+  serviceFee?: number;
   amount: number;
+  currency?: string;
   paymentMethod?: string;
+  remarks?: string | null;
   status: BookingStatus;
   checkedIn?: boolean;
+  checkedInAt?: string | null;
+  cancelledAt?: string | null;
+  cancellationReason?: string | null;
+  refundStatus?: 'pending' | 'refunded' | null;
+  refundAmount?: number | null;
+  refundedAt?: string | null;
 }
 
 export interface Transaction {

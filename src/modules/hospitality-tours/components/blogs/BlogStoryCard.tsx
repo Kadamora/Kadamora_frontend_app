@@ -18,7 +18,7 @@ export default function BlogStoryCard({
     detailPath,
     className = '',
 }: BlogStoryCardProps) {
-    const readMinutes = estimateReadMinutes(story.body);
+    const readMinutes = story.readingMinutes || estimateReadMinutes(story.body);
     const displayDate = formatBlogDate(story.publishedAt || story.createdAt);
 
     return (

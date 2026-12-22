@@ -19,6 +19,7 @@ export interface StatusBadgeProps {
 
 const STATUS_STYLES: Record<string, { bg: string; text: string; border: string }> = {
     confirmed: { bg: 'bg-[#E8F8F0]', text: 'text-[#12B76A]', border: 'border-[#ABECD0]' },
+    'checked in': { bg: 'bg-[#EFF6FF]', text: 'text-[#1D4ED8]', border: 'border-[#BFDBFE]' },
     completed: { bg: 'bg-[#EDFCF4]', text: 'text-[#17C964]', border: 'border-[#6EE6AA]' },
     active: { bg: 'bg-[#E8F8F0]', text: 'text-[#12B76A]', border: 'border-[#ABECD0]' },
     pending: { bg: 'bg-[#FFF8E7]', text: 'text-[#F59E0B]', border: 'border-[#FDE68A]' },

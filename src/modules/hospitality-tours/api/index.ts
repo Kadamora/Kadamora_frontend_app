@@ -8,3 +8,6 @@ export * from './timeline.api';
 export * from './reviews.api';
 export * from './explore.api';
 export * from './favorites.api';
+export * from './blogs.api';
+export * from './calendar.api';
+export * from './bookings.api';

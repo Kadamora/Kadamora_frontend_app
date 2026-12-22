@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import {
+    FiAlertTriangle,
     FiCalendar,
     FiCopy,
     FiEdit2,
@@ -11,7 +12,8 @@ import {
     FiTrash2,
 } from 'react-icons/fi';
 import type { HTBlogPost } from '../../types/blogs.types';
-import { formatBlogDate, formatScheduledDateTime } from '../../data/htBlogsData';
+import { formatBlogDate } from '../../data/htBlogsData';
+import { formatRelativeTime, formatWatDateTime } from '../../utils/blogMappers';
 import BlogStatusBadge from './BlogStatusBadge';
 
 export interface BlogStoryRowProps {
@@ -29,14 +31,9 @@ function getStatusSubtitle(story: HTBlogPost): string {
         return `Published ${formatBlogDate(story.publishedAt)}`;
     }
     if (story.status === 'scheduled' && story.scheduledAt) {
-        return `Goes live ${formatScheduledDateTime(story.scheduledAt)}`;
+        return `Goes live ${formatWatDateTime(story.scheduledAt)}`;
     }
-    const diffMs = Date.now() - new Date(story.updatedAt).getTime();
-    const diffHours = Math.max(1, Math.round(diffMs / (1000 * 60 * 60)));
-    if (diffHours < 24) {
-        return `Last edited ${diffHours} hour${diffHours > 1 ? 's' : ''} ago`;
-    }
-    return `Last edited ${formatBlogDate(story.updatedAt)}`;
+    return `Last edited ${formatRelativeTime(story.updatedAt)}`;
 }
 
 export default function BlogStoryRow({
@@ -63,6 +60,7 @@ export default function BlogStoryRow({
     }, [menuOpen]);
 
     const isPublished = story.status === 'published';
+    const commentsTotal = story.commentsCount ?? story.comments.length;
 
     return (
         <div className="bg-white border border-[#E4E4E7] rounded-2xl p-4 sm:p-5 shadow-2xs hover:border-slate-300 transition-colors flex flex-col lg:flex-row lg:items-center gap-4 sm:gap-5">
@@ -84,6 +82,20 @@ export default function BlogStoryRow({
             <div className="flex-1 min-w-0 space-y-1.5">
                 <div className="flex flex-wrap items-center gap-2 text-xs">
                     <BlogStatusBadge status={story.status} />
+                    {story.visibility === 'private' && (
+                        <span className="px-2 py-0.5 rounded-full bg-slate-100 text-[#475569] text-[11px] font-semibold">
+                            Private
+                        </span>
+                    )}
+                    {story.takenDown && (
+                        <span
+                            title={story.takenDown.reason || 'Hidden by administrator'}
+                            className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#FEE2E2] text-[#B91C1C] text-[11px] font-semibold"
+                        >
+                            <FiAlertTriangle className="h-3 w-3" />
+                            <span>Taken down</span>
+                        </span>
+                    )}
                     <span className="text-[#64748B] font-medium">{getStatusSubtitle(story)}</span>
                 </div>
 
@@ -95,7 +107,7 @@ export default function BlogStoryRow({
                 </h3>
 
                 <p className="text-xs sm:text-sm text-[#64748B] line-clamp-1">
-                    {story.summary}
+                    {story.summary || 'No summary added yet.'}
                 </p>
 
                 <div className="flex flex-wrap items-center gap-4 pt-1 text-xs text-[#64748B]">
@@ -105,15 +117,17 @@ export default function BlogStoryRow({
                     </span>
                     <span className="inline-flex items-center gap-1.5">
                         <FiMessageSquare className="h-3.5 w-3.5 text-slate-400" />
-                        <span>{isPublished ? story.comments.length : '—'}</span>
+                        <span>{isPublished ? commentsTotal.toLocaleString('en-US') : '—'}</span>
                     </span>
                     <span className="inline-flex items-center gap-1.5">
                         <FiHeart className="h-3.5 w-3.5 text-slate-400" />
                         <span>{isPublished ? story.likes.toLocaleString('en-US') : '—'}</span>
                     </span>
-                    <span className="px-2.5 py-0.5 rounded-full bg-slate-100 text-[#475569] text-[11px] font-medium">
-                        {story.category}
-                    </span>
+                    {story.category && (
+                        <span className="px-2.5 py-0.5 rounded-full bg-slate-100 text-[#475569] text-[11px] font-medium">
+                            {story.category}
+                        </span>
+                    )}
                 </div>
             </div>
 

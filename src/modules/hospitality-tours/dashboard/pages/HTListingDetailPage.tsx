@@ -13,6 +13,7 @@ import {
 } from '@modules/hospitality-tours/components/listing-flow/listingFormMappers';
 import { useHospitalityBusinessRole } from '@modules/hospitality-tours/hooks/useHospitalityBusinessRole';
 import { useGetMyBusinessQuery } from '../../api/business.api';
+import { extractSocialLinks } from '../../utils/exploreDetailMapper';
 import type {
     ListingDetailData,
     ListingMetadataBadge,
@@ -254,8 +255,11 @@ export default function HTListingDetailPage() {
             metadata,
             aboutTitle: `About ${dest.name}`,
             aboutParagraphs: [dest.description],
+            socialLinks: extractSocialLinks(dest),
             locationMap: {
                 address: dest.address,
+                latitude: dest.latitude,
+                longitude: dest.longitude,
             },
             featuresTitle: 'Features & Amenities',
             features: dest.amenities || [],
@@ -364,8 +368,11 @@ export default function HTListingDetailPage() {
             countdown,
             aboutTitle: `About ${ev.name}`,
             aboutParagraphs: [ev.description],
+            socialLinks: extractSocialLinks(ev),
             locationMap: {
                 address: ev.address,
+                latitude: ev.latitude,
+                longitude: ev.longitude,
             },
             featuresTitle: 'Event Features & Amenities',
             features: ev.amenities || [],
@@ -446,8 +453,11 @@ export default function HTListingDetailPage() {
             metadata,
             aboutTitle: `About ${park.name}`,
             aboutParagraphs: [park.description],
+            socialLinks: extractSocialLinks(park),
             locationMap: {
                 address: park.address,
+                latitude: park.latitude,
+                longitude: park.longitude,
             },
             featuresTitle: 'Park Amenities & Features',
             features: park.amenities || [],
@@ -558,8 +568,11 @@ export default function HTListingDetailPage() {
             metadata,
             aboutTitle: `About ${hotel.name}`,
             aboutParagraphs: aboutParas,
+            socialLinks: extractSocialLinks(hotel),
             locationMap: {
                 address: hotel.address,
+                latitude: hotel.latitude,
+                longitude: hotel.longitude,
             },
             featuresTitle: 'Hotel Amenities & House Rules',
             features: [
@@ -648,8 +661,11 @@ export default function HTListingDetailPage() {
             metadata,
             aboutTitle: `About ${art.name}`,
             aboutParagraphs: [art.description],
+            socialLinks: extractSocialLinks(art),
             locationMap: {
                 address: art.address,
+                latitude: art.latitude,
+                longitude: art.longitude,
             },
             featuresTitle: 'Venue Facilities & Amenities',
             features: art.amenities || [],

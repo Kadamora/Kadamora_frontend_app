@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import {
     FiCalendar,
@@ -10,35 +10,54 @@ import {
     FiEye,
     FiFileText,
     FiPlus,
+    FiRefreshCw,
     FiSearch,
     FiX,
 } from 'react-icons/fi';
 import { useBreadcrumbs } from '@shared/context/BreadcrumbContext';
 import { showErrorToast, showSuccessToast } from '@shared/components/Toast/Toast';
-import { useHTBlogs } from '../../hooks/useHTBlogs';
-import type { HTBlogPost, HTBlogStatus } from '../../types/blogs.types';
-import { formatCompactCount, formatScheduledDateTime } from '../../data/htBlogsData';
+import {
+    useDeleteHospitalityBlogMutation,
+    useGetMyHospitalityBlogsQuery,
+    useGetMyHospitalityBlogStatsQuery,
+    useUpdateHospitalityBlogMutation,
+} from '../../api/blogs.api';
+import type { HTBlogPost, HTBlogStatus, MyBlogsSort } from '../../types/blogs.types';
+import { formatCompactCount } from '../../data/htBlogsData';
+import {
+    extractApiErrorMessage,
+    formatRelativeTime,
+    formatWatDateTime,
+    mapMyBlogCardToPost,
+} from '../../utils/blogMappers';
 import BlogStatCard from '../../components/blogs/BlogStatCard';
 import BlogStoryRow from '../../components/blogs/BlogStoryRow';
 import BlogScheduleModal from '../../components/blogs/BlogScheduleModal';
 import BlogDeleteModal from '../../components/blogs/BlogDeleteModal';
 
 type FilterTab = 'all' | HTBlogStatus;
-type SortOption = 'newest' | 'oldest' | 'views' | 'title';
 
-const ITEMS_PER_PAGE = 5;
+const ITEMS_PER_PAGE = 10;
 
 export default function HTBlogListPage() {
     const navigate = useNavigate();
-    const { blogs, scheduleBlog, deleteBlog, restoreExamples } = useHTBlogs();
 
     const [activeTab, setActiveTab] = useState<FilterTab>('all');
     const [searchQuery, setSearchQuery] = useState('');
-    const [sortBy, setSortBy] = useState<SortOption>('newest');
+    const [debouncedSearch, setDebouncedSearch] = useState('');
+    const [sortBy, setSortBy] = useState<MyBlogsSort>('newest');
     const [page, setPage] = useState(1);
 
     const [scheduleTarget, setScheduleTarget] = useState<HTBlogPost | null>(null);
     const [deleteTarget, setDeleteTarget] = useState<HTBlogPost | null>(null);
+
+    useEffect(() => {
+        const timer = window.setTimeout(() => {
+            setDebouncedSearch(searchQuery.trim());
+            setPage(1);
+        }, 350);
+        return () => window.clearTimeout(timer);
+    }, [searchQuery]);
 
     useBreadcrumbs(
         useMemo(
@@ -50,65 +69,76 @@ export default function HTBlogListPage() {
         ),
     );
 
-    const stats = useMemo(() => {
-        const published = blogs.filter((b) => b.status === 'published');
-        const scheduled = blogs.filter((b) => b.status === 'scheduled');
-        const drafts = blogs.filter((b) => b.status === 'draft');
-        const totalViews = blogs.reduce((acc, b) => acc + (b.views || 0), 0);
+    const {
+        data: statsRes,
+        isLoading: isStatsLoading,
+    } = useGetMyHospitalityBlogStatsQuery();
 
-        const nextScheduled = scheduled
-            .filter((b) => b.scheduledAt)
-            .sort(
-                (a, b) =>
-                    new Date(a.scheduledAt!).getTime() - new Date(b.scheduledAt!).getTime(),
-            )[0];
+    const {
+        data: blogsRes,
+        isLoading: isBlogsLoading,
+        isFetching: isBlogsFetching,
+        isError: isBlogsError,
+        refetch: refetchBlogs,
+    } = useGetMyHospitalityBlogsQuery({
+        page,
+        limit: ITEMS_PER_PAGE,
+        status: activeTab === 'all' ? undefined : activeTab,
+        search: debouncedSearch.length >= 2 ? debouncedSearch : undefined,
+        sort: sortBy,
+    });
+
+    const [updateBlog, { isLoading: isScheduling }] = useUpdateHospitalityBlogMutation();
+    const [deleteBlog] = useDeleteHospitalityBlogMutation();
+
+    const stories = useMemo<HTBlogPost[]>(
+        () => (blogsRes?.data || []).map(mapMyBlogCardToPost),
+        [blogsRes],
+    );
+
+    const pagination = blogsRes?.pagination;
+    const totalPages = Math.max(1, pagination?.totalPages ?? 1);
+    const totalMatching = pagination?.total ?? stories.length;
+    const safePage = Math.min(page, totalPages);
+
+    const statsData = statsRes?.data;
+    const stats = useMemo(() => {
+        const total = statsData?.total ?? 0;
+        const published = statsData?.published ?? 0;
+        const scheduled = statsData?.scheduled ?? 0;
+        const drafts = statsData?.drafts ?? 0;
+        const totalViews = statsData?.totalViews ?? 0;
+        const publishedViews = statsData?.publishedViews ?? 0;
+
+        const changePct = statsData?.viewsChangePercent;
+        const viewsChangeSubtext =
+            typeof changePct === 'number'
+                ? `${changePct >= 0 ? '↑' : '↓'} ${Math.abs(changePct)}% vs last month`
+                : `${(statsData?.viewsThisMonth ?? 0).toLocaleString('en-US')} this month`;
+
+        const viewsChangeClass =
+            typeof changePct === 'number' && changePct < 0
+                ? 'text-[#E11D48]'
+                : 'text-[#16A34A]';
 
         return {
-            total: blogs.length,
-            publishedCount: published.length,
-            scheduledCount: scheduled.length,
-            draftsCount: drafts.length,
-            totalViews,
-            publishedReads: published.reduce((acc, b) => acc + (b.views || 0), 0),
-            nextScheduledText: nextScheduled?.scheduledAt
-                ? `Next: ${formatScheduledDateTime(nextScheduled.scheduledAt)}`
+            total,
+            createdThisMonthText: `+${statsData?.createdThisMonth ?? 0} this month`,
+            publishedCount: published,
+            publishedReadsText: `${publishedViews.toLocaleString('en-US')} total reads`,
+            scheduledCount: scheduled,
+            nextScheduledText: statsData?.nextPublishAt
+                ? `Next: ${formatWatDateTime(statsData.nextPublishAt)}`
                 : 'No upcoming posts',
+            draftsCount: drafts,
+            draftsSubtext: statsData?.lastDraftEditedAt
+                ? `Last edited ${formatRelativeTime(statsData.lastDraftEditedAt)}`
+                : 'Ready to edit',
+            totalViews,
+            viewsChangeSubtext,
+            viewsChangeClass,
         };
-    }, [blogs]);
-
-    const filteredBlogs = useMemo(() => {
-        const q = searchQuery.trim().toLowerCase();
-        const list = blogs.filter((story) => {
-            if (activeTab !== 'all' && story.status !== activeTab) return false;
-            if (!q) return true;
-            return (
-                story.title.toLowerCase().includes(q) ||
-                story.summary.toLowerCase().includes(q) ||
-                story.category.toLowerCase().includes(q) ||
-                story.tags.some((t) => t.toLowerCase().includes(q))
-            );
-        });
-
-        return [...list].sort((a, b) => {
-            if (sortBy === 'oldest') {
-                return new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime();
-            }
-            if (sortBy === 'views') {
-                return (b.views || 0) - (a.views || 0);
-            }
-            if (sortBy === 'title') {
-                return a.title.localeCompare(b.title);
-            }
-            return new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime();
-        });
-    }, [blogs, activeTab, searchQuery, sortBy]);
-
-    const totalPages = Math.max(1, Math.ceil(filteredBlogs.length / ITEMS_PER_PAGE));
-    const safePage = Math.min(page, totalPages);
-    const paginatedBlogs = filteredBlogs.slice(
-        (safePage - 1) * ITEMS_PER_PAGE,
-        safePage * ITEMS_PER_PAGE,
-    );
+    }, [statsData]);
 
     const tabs: Array<{ key: FilterTab; label: string; count: number }> = [
         { key: 'all', label: 'All', count: stats.total },
@@ -118,6 +148,7 @@ export default function HTBlogListPage() {
     ];
 
     const getPublicUrl = (story: HTBlogPost) =>
+        story.shareUrl ||
         `${window.location.origin}/hospitality-tours/blogs/${story.slug || story.id}`;
 
     const handleCopyLink = async (story: HTBlogPost) => {
@@ -143,25 +174,56 @@ export default function HTBlogListPage() {
         }
     };
 
-    const handleScheduleConfirm = (scheduledAtIso: string, emailWhenLive: boolean) => {
+    const handleScheduleConfirm = async (scheduledAtWatIso: string, emailWhenLive: boolean) => {
         if (!scheduleTarget) return;
-        scheduleBlog(scheduleTarget.id, scheduledAtIso, emailWhenLive);
-        showSuccessToast(
-            'Story scheduled',
-            `${scheduleTarget.title} goes live ${formatScheduledDateTime(scheduledAtIso)}.`,
-        );
-        setScheduleTarget(null);
+        try {
+            await updateBlog({
+                id: scheduleTarget.id,
+                body: {
+                    status: 'scheduled',
+                    publishAt: scheduledAtWatIso,
+                    emailWhenLive,
+                },
+            }).unwrap();
+            showSuccessToast(
+                'Story scheduled',
+                `"${scheduleTarget.title}" goes live ${formatWatDateTime(scheduledAtWatIso)}.`,
+            );
+            setScheduleTarget(null);
+        } catch (err) {
+            showErrorToast(
+                'Schedule failed',
+                extractApiErrorMessage(
+                    err,
+                    'Ensure cover image, category, summary and story content are filled in before scheduling.',
+                ),
+            );
+        }
     };
 
-    const handleDeleteConfirm = () => {
+    const handleDeleteConfirm = async () => {
         if (!deleteTarget) return;
         const deletedTitle = deleteTarget.title;
-        deleteBlog(deleteTarget.id);
-        showSuccessToast('Story deleted', `"${deletedTitle}" has been removed.`);
-        setDeleteTarget(null);
+        try {
+            await deleteBlog(deleteTarget.id).unwrap();
+            showSuccessToast('Story deleted', `"${deletedTitle}" has been removed.`);
+            setDeleteTarget(null);
+        } catch (err) {
+            showErrorToast(
+                'Delete failed',
+                extractApiErrorMessage(err, 'Could not delete this story right now.'),
+            );
+        }
     };
 
-    const hasStories = blogs.length > 0;
+    const hasActiveFilter = activeTab !== 'all' || debouncedSearch.length >= 2;
+    const isInitialEmpty =
+        !isBlogsLoading &&
+        !isStatsLoading &&
+        !isBlogsError &&
+        !hasActiveFilter &&
+        stats.total === 0 &&
+        stories.length === 0;
 
     return (
         <div className="space-y-6 max-w-7xl mx-auto pb-12 animate-fade-in">
@@ -197,8 +259,8 @@ export default function HTBlogListPage() {
                 </div>
             </div>
 
-            {!hasStories ? (
-                /* Empty State (Image 10) */
+            {isInitialEmpty ? (
+                /* Empty State */
                 <div className="bg-white border border-[#E4E4E7] rounded-2xl px-6 py-16 sm:py-24 text-center shadow-2xs">
                     <div className="max-w-md mx-auto space-y-5">
                         <div className="mx-auto h-16 w-16 rounded-full bg-[#DCFCE7] text-[#16A34A] flex items-center justify-center">
@@ -225,61 +287,54 @@ export default function HTBlogListPage() {
                                 <FiPlus className="h-4 w-4" />
                                 <span>Write your first story</span>
                             </button>
-                            <button
-                                type="button"
-                                onClick={() => {
-                                    restoreExamples();
-                                    showSuccessToast(
-                                        'Examples loaded',
-                                        'Sample hospitality stories have been restored.',
-                                    );
-                                }}
-                                className="w-full sm:w-auto px-5 py-2.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-xs sm:text-sm font-semibold text-[#002E62] transition-colors cursor-pointer"
+                            <Link
+                                to="/hospitality-tours/blogs"
+                                className="w-full sm:w-auto px-5 py-2.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-xs sm:text-sm font-semibold text-[#002E62] transition-colors"
                             >
-                                See example stories
-                            </button>
+                                Explore public blog
+                            </Link>
                         </div>
                     </div>
                 </div>
             ) : (
                 <>
-                    {/* 5 Metric Stat Cards (Image 5) */}
+                    {/* 5 Metric Stat Cards */}
                     <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 sm:gap-4">
                         <BlogStatCard
                             label="Total stories"
-                            value={stats.total}
-                            subtext="+2 this month"
+                            value={isStatsLoading ? '—' : stats.total}
+                            subtext={isStatsLoading ? 'Loading...' : stats.createdThisMonthText}
                             icon={<FiFileText className="h-4 w-4" />}
                             iconBgClass="bg-[#ECFDF5] text-[#16A34A]"
                         />
                         <BlogStatCard
                             label="Published"
-                            value={stats.publishedCount}
-                            subtext={`${stats.publishedReads.toLocaleString('en-US')} total reads`}
+                            value={isStatsLoading ? '—' : stats.publishedCount}
+                            subtext={isStatsLoading ? 'Loading...' : stats.publishedReadsText}
                             icon={<FiCheckCircle className="h-4 w-4" />}
                             iconBgClass="bg-[#DCFCE7] text-[#15803D]"
                         />
                         <BlogStatCard
                             label="Scheduled"
-                            value={stats.scheduledCount}
-                            subtext={stats.nextScheduledText}
+                            value={isStatsLoading ? '—' : stats.scheduledCount}
+                            subtext={isStatsLoading ? 'Loading...' : stats.nextScheduledText}
                             icon={<FiCalendar className="h-4 w-4" />}
                             iconBgClass="bg-[#EFF6FF] text-[#2563EB]"
                         />
                         <BlogStatCard
                             label="Drafts"
-                            value={stats.draftsCount}
-                            subtext="Ready to edit"
+                            value={isStatsLoading ? '—' : stats.draftsCount}
+                            subtext={isStatsLoading ? 'Loading...' : stats.draftsSubtext}
                             icon={<FiEdit3 className="h-4 w-4" />}
                             iconBgClass="bg-[#FEF3C7] text-[#D97706]"
                         />
                         <BlogStatCard
                             label="Total views"
-                            value={formatCompactCount(stats.totalViews)}
-                            subtext="↑ 18% vs last month"
+                            value={isStatsLoading ? '—' : formatCompactCount(stats.totalViews)}
+                            subtext={isStatsLoading ? 'Loading...' : stats.viewsChangeSubtext}
                             icon={<FiEye className="h-4 w-4" />}
                             iconBgClass="bg-[#EEF2FF] text-[#4F46E5]"
-                            subtextClassName="text-[#16A34A]"
+                            subtextClassName={stats.viewsChangeClass}
                         />
                     </div>
 
@@ -325,10 +380,7 @@ export default function HTBlogListPage() {
                                 <input
                                     type="text"
                                     value={searchQuery}
-                                    onChange={(e) => {
-                                        setSearchQuery(e.target.value);
-                                        setPage(1);
-                                    }}
+                                    onChange={(e) => setSearchQuery(e.target.value)}
                                     placeholder="Search your stories..."
                                     aria-label="Search your stories"
                                     className="w-full h-10 rounded-full border border-slate-200 bg-white pl-10 pr-8 text-xs sm:text-sm text-[#091E42] placeholder:text-slate-400 outline-none focus:border-[#002E62]"
@@ -349,23 +401,59 @@ export default function HTBlogListPage() {
                                 aria-label="Sort stories"
                                 value={sortBy}
                                 onChange={(e) => {
-                                    setSortBy(e.target.value as SortOption);
+                                    setSortBy(e.target.value as MyBlogsSort);
                                     setPage(1);
                                 }}
                                 className="h-10 rounded-full border border-slate-200 bg-white px-4 text-xs sm:text-sm font-medium text-[#091E42] outline-none focus:border-[#002E62] cursor-pointer"
                             >
                                 <option value="newest">Newest first</option>
                                 <option value="oldest">Oldest first</option>
-                                <option value="views">Most viewed</option>
-                                <option value="title">Title A–Z</option>
+                                <option value="last_edited">Recently edited</option>
+                                <option value="most_viewed">Most viewed</option>
                             </select>
                         </div>
                     </div>
 
-                    {/* Story Rows */}
-                    {paginatedBlogs.length > 0 ? (
+                    {/* Story Rows / Loading / Error */}
+                    {isBlogsLoading ? (
                         <div className="space-y-3.5">
-                            {paginatedBlogs.map((story) => (
+                            {Array.from({ length: 3 }, (_, idx) => (
+                                <div
+                                    key={idx}
+                                    className="bg-white border border-[#E4E4E7] rounded-2xl p-5 flex flex-col lg:flex-row gap-5 animate-pulse"
+                                >
+                                    <div className="w-full sm:w-44 h-28 rounded-xl bg-slate-200 shrink-0" />
+                                    <div className="flex-1 space-y-2.5 py-1">
+                                        <div className="h-4 w-32 bg-slate-200 rounded" />
+                                        <div className="h-5 w-2/3 bg-slate-200 rounded" />
+                                        <div className="h-4 w-full bg-slate-100 rounded" />
+                                        <div className="h-3.5 w-48 bg-slate-100 rounded" />
+                                    </div>
+                                </div>
+                            ))}
+                        </div>
+                    ) : isBlogsError ? (
+                        <div className="bg-white border border-[#E4E4E7] rounded-2xl p-12 text-center space-y-3">
+                            <p className="text-base font-bold text-[#002E62]">
+                                Could not load your stories
+                            </p>
+                            <p className="text-xs sm:text-sm text-[#64748B]">
+                                Please check your connection and try again.
+                            </p>
+                            <button
+                                type="button"
+                                onClick={() => refetchBlogs()}
+                                className="mt-2 inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-[#002E62] text-white text-xs font-semibold hover:bg-[#072440] transition-colors cursor-pointer"
+                            >
+                                <FiRefreshCw className="h-3.5 w-3.5" />
+                                <span>Retry</span>
+                            </button>
+                        </div>
+                    ) : stories.length > 0 ? (
+                        <div
+                            className={`space-y-3.5 transition-opacity ${isBlogsFetching ? 'opacity-70' : ''}`}
+                        >
+                            {stories.map((story) => (
                                 <BlogStoryRow
                                     key={story.id}
                                     story={story}
@@ -395,6 +483,7 @@ export default function HTBlogListPage() {
                                 onClick={() => {
                                     setActiveTab('all');
                                     setSearchQuery('');
+                                    setDebouncedSearch('');
                                     setPage(1);
                                 }}
                                 className="mt-2 px-4 py-2 rounded-lg bg-[#002E62] text-white text-xs font-semibold hover:bg-[#072440] transition-colors cursor-pointer"
@@ -405,10 +494,10 @@ export default function HTBlogListPage() {
                     )}
 
                     {/* Pagination Footer */}
-                    {filteredBlogs.length > 0 && (
+                    {totalMatching > 0 && (
                         <div className="flex flex-col sm:flex-row items-center justify-between gap-4 pt-2 text-xs text-[#64748B]">
                             <p>
-                                Showing {paginatedBlogs.length} of {filteredBlogs.length} stories
+                                Showing {stories.length} of {totalMatching} stories
                             </p>
 
                             <div className="flex items-center gap-1.5">
@@ -452,16 +541,17 @@ export default function HTBlogListPage() {
                 </>
             )}
 
-            {/* Schedule Modal (Image 6) */}
+            {/* Schedule Modal */}
             <BlogScheduleModal
                 key={scheduleTarget?.id || 'schedule-closed'}
                 isOpen={Boolean(scheduleTarget)}
                 story={scheduleTarget}
+                isSubmitting={isScheduling}
                 onClose={() => setScheduleTarget(null)}
                 onConfirm={handleScheduleConfirm}
             />
 
-            {/* Delete Modal (Image 7) */}
+            {/* Delete Modal */}
             <BlogDeleteModal
                 isOpen={Boolean(deleteTarget)}
                 storyTitle={deleteTarget?.title || ''}

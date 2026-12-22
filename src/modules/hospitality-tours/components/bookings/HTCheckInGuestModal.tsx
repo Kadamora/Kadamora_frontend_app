@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react';
 import Modal from '@shared/components/Modal/Modal';
 import PinCodeInput from '@shared/components/Forms/PinCodeInput';
 import type { Booking } from '../../types';
@@ -6,8 +7,10 @@ export interface HTCheckInGuestModalProps {
     booking: Booking | null;
     isOpen: boolean;
     onClose: () => void;
-    onConfirmCheckIn: (booking: Booking, code: string) => void;
+    onConfirmCheckIn: (booking: Booking, code: string) => Promise<void> | void;
     isSubmitting?: boolean;
+    errorMessage?: string | null;
+    onClearError?: () => void;
 }
 
 export default function HTCheckInGuestModal({
@@ -16,10 +19,29 @@ export default function HTCheckInGuestModal({
     onClose,
     onConfirmCheckIn,
     isSubmitting = false,
+    errorMessage = null,
+    onClearError,
 }: HTCheckInGuestModalProps) {
+    const [code, setCode] = useState('');
+
+    useEffect(() => {
+        if (isOpen) {
+            setCode('');
+        }
+    }, [isOpen, booking?.id]);
+
     if (!booking) return null;
 
     const ticketTier = booking.ticketTier || 'General Admission';
+
+    const handleComplete = async (enteredCode: string) => {
+        if (isSubmitting) return;
+        try {
+            await onConfirmCheckIn(booking, enteredCode);
+        } catch {
+            setCode('');
+        }
+    };
 
     return (
         <Modal
@@ -46,10 +68,22 @@ export default function HTCheckInGuestModal({
                 <PinCodeInput
                     key={`${booking.id}-${String(isOpen)}`}
                     length={4}
+                    value={code}
+                    error={Boolean(errorMessage)}
                     disabled={isSubmitting}
                     ariaLabelPrefix="Ticket code digit"
-                    onComplete={(code) => onConfirmCheckIn(booking, code)}
+                    onChange={(nextVal) => {
+                        setCode(nextVal);
+                        if (errorMessage) onClearError?.();
+                    }}
+                    onComplete={(entered) => void handleComplete(entered)}
                 />
+
+                {errorMessage && (
+                    <div className="rounded-lg border border-[#FECDD3] bg-[#FFF1F2] px-3.5 py-2.5 text-xs font-medium text-[#BE123C] max-w-sm mx-auto">
+                        {errorMessage}
+                    </div>
+                )}
 
                 {isSubmitting && (
                     <div className="flex items-center justify-center gap-2 text-xs text-slate-500 pt-1">
